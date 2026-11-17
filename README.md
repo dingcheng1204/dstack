@@ -97,6 +97,8 @@ The plugin uses your local Codex CLI login, so it counts against your ChatGPT Pl
 
 ## First run in a project
 
+> For a fuller step-by-step version, including what happens behind each command, see [docs/walkthrough.md](docs/walkthrough.md).
+
 Using flight-price-notifier as the example; about 30 minutes:
 
 1. **Set up the project**
@@ -324,6 +326,7 @@ Each SKILL.md body stays under 160 lines; details go in that skill's own `refere
 
 Each doc has an English version first and the Traditional Chinese version after it.
 
+- [docs/walkthrough.md](docs/walkthrough.md): real scenarios step by step (install, first run in a project, adding a feature, fixing a bug)
 - [docs/usage.md](docs/usage.md): detailed usage and examples for every skill and playbook
 - [docs/codex.md](docs/codex.md): splitting work between Claude Code and Codex, handoffs, usage
 - [docs/design.md](docs/design.md): design principles, and what was kept, simplified or dropped from pstack
@@ -433,6 +436,8 @@ git clone https://github.com/dingcheng1204/dinxnai-skills ~/code/dinxnai-skills 
 ---
 
 ## 第一次在專案裡使用
+
+> 更完整的逐步示範（包含每個指令背後做了什麼），見 [docs/walkthrough.md](docs/walkthrough.md)。
 
 以 flight-price-notifier 為例，一次大約 30 分鐘：
 
@@ -659,6 +664,7 @@ claude plugin validate .                  # Claude Code 官方檢查
 
 ## 更多文件
 
+- [docs/walkthrough.md](docs/walkthrough.md)：真實情境逐步示範（安裝、第一次進專案、加新功能、修 bug）
 - [docs/usage.md](docs/usage.md)：每個 skill 與 playbook 的詳細用法和範例
 - [docs/codex.md](docs/codex.md)：Claude Code 與 Codex 的分工、交接、用量
 - [docs/design.md](docs/design.md)：設計原則，以及從 pstack 保留、簡化、捨棄了什麼
