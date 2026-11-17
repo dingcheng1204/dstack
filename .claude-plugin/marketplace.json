@@ -1,0 +1,24 @@
+{
+  "name": "dstack",
+  "description": "Ding's Claude Code plugins: dx (dstack workflow: route, verify, cross-review with Codex, ship) and dinxnai (ECPay and custom-domain skill sets).",
+  "owner": {
+    "name": "Ding Cheng",
+    "url": "https://github.com/dingcheng1204"
+  },
+  "plugins": [
+    {
+      "name": "dx",
+      "source": "./",
+      "description": "Workflow layer: /dx:ding-mode routes a task to a playbook, then runs how, why, architect, tdd, verify, cross-review (Codex), ship, handoff and correct."
+    },
+    {
+      "name": "dinxnai",
+      "source": {
+        "source": "github",
+        "repo": "dingcheng1204/dinxnai-skills"
+      },
+      "strict": false,
+      "description": "Domain layer: ECPay (綠界) payments and custom-domain skill sets, each run as prerequisites -> do it -> checklist."
+    }
+  ]
+}

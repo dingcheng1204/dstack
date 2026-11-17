@@ -1,0 +1,11 @@
+{
+  "//": "Merge these into the app tsconfig compilerOptions. If noUncheckedIndexedAccess causes many errors, leave it for a follow-up PR.",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  }
+}
