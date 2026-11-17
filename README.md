@@ -135,7 +135,7 @@ Using flight-price-notifier as the example; about 30 minutes:
 
 ## Skills
 
-Full descriptions and examples are in [docs/usage.md](docs/usage.md) (Traditional Chinese).
+Full descriptions and examples are in [docs/usage.md](docs/usage.md).
 
 | Skill | Purpose | Claude Code | Codex |
 |---|---|---|---|
@@ -223,7 +223,7 @@ The AI decides reversible things on its own. It always stops for the following, 
 
 ## Codex integration
 
-Full details in [docs/codex.md](docs/codex.md) (Traditional Chinese).
+Full details in [docs/codex.md](docs/codex.md).
 
 | Situation | What to do |
 |---|---|
@@ -322,7 +322,7 @@ Each SKILL.md body stays under 160 lines; details go in that skill's own `refere
 
 ## More docs
 
-The detailed docs are in Traditional Chinese:
+Each doc has an English version first and the Traditional Chinese version after it.
 
 - [docs/usage.md](docs/usage.md): detailed usage and examples for every skill and playbook
 - [docs/codex.md](docs/codex.md): splitting work between Claude Code and Codex, handoffs, usage

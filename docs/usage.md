@@ -1,4 +1,349 @@
-# dstack 詳細用法
+# dstack usage guide
+
+**English** · [繁體中文](#繁體中文)
+
+Every skill is described the same way: **when to use it**, **how to call it**, **what it does**, **what it produces**, and an **example**. In Claude Code the command is `/dx:<skill>`; in Codex it is `$<skill>`. Wherever this guide says `/dx:`, use `$` in Codex.
+
+- [ding-mode and playbooks](#ding-mode-and-playbooks)
+- [Understand: how, why](#understand-how--why)
+- [Design and build: architect, tdd](#design-and-build-architect--tdd)
+- [Verify: create-verify, verify-app, blast-radius](#verify-create-verify--verify-app--blast-radius)
+- [Review and ship: cross-review, ship](#review-and-ship-cross-review--ship)
+- [Make the environment stronger: correct](#make-the-environment-stronger-correct)
+- [Long tasks: handoff, log-decisions](#long-tasks-handoff--log-decisions)
+- [Milestones: milestone and dinxnai](#milestones-milestone-and-dinxnai)
+- [Stack rules: stack-supabase, stack-vercel](#stack-rules-stack-supabase--stack-vercel)
+- [Setup and helpers: init-project, sharpen, dstack-help](#setup-and-helpers-init-project--sharpen--dstack-help)
+- [Prompting tips](#prompting-tips)
+
+---
+
+## ding-mode and playbooks
+
+**When**: any task that takes more than a line or two.
+
+**How**: `/dx:ding-mode <the result you want>`. State the goal and constraints only. **Don't list which skills to use**; the playbooks already set the order. Name a skill only to override a default.
+
+**What it does**
+
+1. Restates the goal in one sentence, plus the smallest change that achieves it.
+2. Reads `AGENTS.md` to find the check command and where verify-app lives.
+3. Picks a playbook, copies its steps into the todo list verbatim, and follows them.
+4. Ends with a three-part reply: **what changed**, **evidence**, **waiting on you**.
+
+**The six playbooks**
+
+| Playbook | Typical wording | Key steps |
+|---|---|---|
+| investigation | "how does it work", "why", "is it safe" | Read-only; answers cite `file:line`; lists what the record doesn't say |
+| bug-fix | "broken", "doesn't respond", "error" | Reproduce it yourself → rule out hypotheses with evidence → write a failing check → fix at the root → verify on the same surface → commit the test first, then the fix → ship |
+| feature | "add", "build" | how → architect → split into verifiable units → check and commit each unit → run the full flow in verify-app (including error paths) → ship |
+| refactor | "refactor", "clean up", "move" | Pin behavior with tests or journeys first → delete before adding → one mechanical change at a time → delete the old API once callers move → blast-radius → ship |
+| milestone | "m3", "milestone", "integrate service X" | See [Milestones](#milestones-milestone-and-dinxnai) |
+| overnight | "I'm going to bed", "don't stop", "run until done" | Agree a finish condition → new branch → start the decision log → each round: small change, verify, commit only on progress → park anything it can't do alone and keep going → open a PR but never merge |
+
+**Always stops to ask you**: production deploys, remote database changes, deleting data, real payments, force-pushing shared branches, merging PRs. In overnight mode these are logged as `parked` instead of stopping the whole task.
+
+**Examples**
+
+```text
+/dx:ding-mode The links in the price-alert emails sent through Resend are broken in Gmail. Reproduce first, then fix.
+```
+
+```text
+/dx:ding-mode Split src/hooks/useFlights.ts into a data-access layer and a UI-state layer. Behavior must not change.
+```
+
+---
+
+## Understand: how / why
+
+### how
+
+**When**: before changing an unfamiliar area, or when you want to know "where does X live and how does it run".
+
+**What it does**: bulk reading goes to `dx:scout` (Haiku); the main conversation checks only the 2–4 most important lines itself. When the answer depends on runtime (env, data, RLS), it observes instead of guessing.
+
+**Output**: a short summary, the flow as steps with `file:line`, a mermaid diagram when more than four parts interact, "where to change X", and what wasn't verified.
+
+```text
+/dx:how After a subscription payment succeeds, how does the frontend know to unlock features?
+```
+
+### why
+
+**When**: before deleting a guard that looks redundant, or to find where a strange setting came from.
+
+**What it does**: finds the relevant commits with `git log -L` and `git log -S`, reads PR discussions with `gh pr view --comments`, and checks `docs/`, `decisions.tsv` and milestone files. With the Notion MCP connected, it searches Notion too. On a shallow clone it fetches more history before concluding "there's no record".
+
+**Output**: the reason, quoting what the authors wrote; inferences, labeled as such; what the record doesn't say; and a verdict (safe to remove / keep, it guards X / unknown, test Y first).
+
+```text
+/dx:why Why is there a sleep(1000) in the callback handler in src/lib/ecpay.ts?
+```
+
+---
+
+## Design and build: architect / tdd
+
+### architect
+
+**When**: the change crosses modules, crosses frontend and backend, or touches tables. The `feature` playbook calls it automatically.
+
+**What it does**: lists every system involved and sketches **two genuinely different** options (where state lives, sync or async, one table or two). Each option comes with zod schemas, table and RLS SQL, API types, and the caller's usage. It picks the one where state has a single owner, callers need to know the least, and secrets stay on the server.
+
+**Output**: the chosen design (written to `docs/design/<slug>.md` when it spans several PRs) and the implementation units in order. **It writes code only after you say "go".**
+
+```text
+/dx:architect Let users set "only notify me when the price drops below X". Where is it stored, who compares, and how are notifications de-duplicated?
+```
+
+### tdd
+
+**When**: fixing a bug that has a cheap Vitest or pytest path. If a test would need a full environment, external services or heavy mocking, it **skips on purpose**, says why, and uses the closest real check instead (a script, verify-app, curl against the preview).
+
+**What it does**: writes a failing test, confirms it fails because of this bug, fixes, then runs the test, the test file and the check command. Commits go red (test) first, then green (fix).
+
+```text
+/dx:tdd Amounts above 1000 are formatted without thousands separators
+```
+
+---
+
+## Verify: create-verify / verify-app / blast-radius
+
+### create-verify (once per project)
+
+**What it does**: works out the start command, port, required env and sign-in method from the repo itself, and asks you only for what it can't see (for example a test account). Then it generates:
+
+```text
+.agents/skills/verify-app/
+├── SKILL.md            # Launch / Doctor / Sign-in / Drive / Evidence / Cleanup / Gotchas
+└── features/
+    ├── README.md       # journey index
+    ├── sign-in.md
+    ├── add-route.md
+    └── subscribe.md    # each file: what it is / how to reach it / how to drive it / expected result and gotchas
+```
+
+It also makes the skill visible in `.claude/skills` (via a symlink). **It runs one journey end to end before handing it over**; a skill that never ran is only a draft.
+
+### verify-app (the generated skill)
+
+Every time a playbook needs proof, it calls this: open pages with the Chrome DevTools MCP, click through, take screenshots, read the console and network, and when needed query tables read-only through the Supabase MCP. Evidence goes to `.dstack/evidence/<date>-<slug>/`.
+
+```text
+/verify-app Run the subscribe journey, and use a second account to confirm it can't see the first account's subscription
+```
+
+**Upkeep rule**: when a feature changes, update its `features/*.md` file in the same PR.
+
+### blast-radius
+
+**When**: before touching shared code such as API helpers, database types, auth or payments, or any small-looking diff you're not sure about.
+
+**What it does**: listing callers is only the first step. The point is to find the breakage grep won't show: changed semantics, a null that now means something else, a view still using an old column name, env vars that differ between Preview and Production, RLS hiding rows. It then names the 1–2 facts the change's safety depends on and proves each as far up this ladder as is cheap:
+
+1. you said so
+2. you pointed at the line
+3. you walked the failure path
+4. **you ran it** (a small script or test)
+5. you reproduced it in the app
+
+**Output**: a table of area / risk / fact it depends on / proof level / evidence, plus a verdict. ship puts this table in the PR.
+
+```text
+/dx:blast-radius I want to change alerts.threshold from integer to numeric(10,2)
+```
+
+---
+
+## Review and ship: cross-review / ship
+
+### cross-review
+
+**Core rule**: the model that wrote the code never approves it.
+
+| Who wrote it | Who reviews | How |
+|---|---|---|
+| Claude (normal case) | Codex | ① codex-plugin-cc's `/codex:review --base main` or `/codex:adversarial-review --base main <risks>`; ② without the plugin, `codex exec -s read-only "<prompt>"`; ③ if Codex is unavailable, `dx:reviewer` (same family) |
+| Codex (after a handoff) | Claude | `claude -p "<prompt>" --allowedTools "Read,Grep,Glob,Bash(git diff:*),..."` |
+
+**Mode**: standard by default. For changes to auth, RLS, payments, webhooks, migrations, concurrency, or anything that deletes data, it switches to adversarial and names the risk areas.
+
+**Triage rule**: it tries to reproduce every finding. **Only reproducible findings get fixed**; the rest stay in the table with the reason; problems already on the base branch, or out of scope, become follow-ups. Only these block a PR: a bug a user would hit, a failed check, a security or data-loss risk, or a doc the diff made wrong.
+
+**Output**: a table of finding / reproduced? / evidence / action, plus the reviewer and the commit SHA it reviewed. The prompt template is in `skills/cross-review/references/review-prompt.md`.
+
+```text
+/dx:cross-review This touches RLS and a webhook; use adversarial
+```
+
+### ship
+
+**What it does**
+
+1. Makes sure it's on a feature branch; removes debug logs and temporary pages; tidies the work into small, ordered Conventional Commits.
+2. Checks four gates: the check command, verify-app evidence, blast-radius (when shared code is involved), and cross-review (on the current diff).
+3. Opens the PR with `gh pr create`, with a body following `references/pr-body.md`: why, what changed, evidence table, review table, blast radius, risks, and what needs you.
+4. Waits for CI; finds the preview through the Vercel MCP and fixes build failures from the log; reruns a key journey on the preview and checks for runtime errors.
+5. Reports the PR link, CI result and preview URL, then **stops. It never merges.**
+
+```text
+/dx:ship
+```
+
+---
+
+## Make the environment stronger: correct
+
+**When**: you've corrected the same mistake a second time, or periodically (say every 10 PRs).
+
+**What it does**
+
+1. Finds mistake classes that **happened at least twice** in commits, reverts, PR comments, cross-review tables, `decisions.tsv` and AGENTS.md.
+2. Picks the highest level that works, in this order: **architecture** (make the wrong way impossible) → **types** → **ESLint or CI** (the error message says what to use instead) → **tests** → **docs** (last, because nothing fails when someone ignores them).
+3. **Proves the new check fails on the real past mistake**, then passes on the fixed code. One commit per class.
+4. Updates the "rule / enforced by" table in AGENTS.md.
+
+**Example**: in the voxel project, "never import a model SDK in `src/`" was just a sentence; it becomes a `no-restricted-imports` rule in `eslint.dstack.js`. "Changed a table but forgot to regenerate types" becomes a CI step that runs `supabase gen types` and diffs the result.
+
+```text
+/dx:correct Twice now someone created a new supabase client directly inside a component
+```
+
+---
+
+## Long tasks: handoff / log-decisions
+
+### handoff
+
+**When**: Claude's usage is near the limit, you're switching to Codex, you're stepping away, or the session is long enough to restart.
+
+**Writing a handoff (`/dx:handoff`)**
+
+1. Stops at a safe point with no half-edited files.
+2. Makes a `wip:` commit and pushes it (never on `main`).
+3. Writes `HANDOFF.md`: goal, finish condition, what's done, **the next three steps**, **failed approaches (don't repeat)**, the last passing check, how to verify, open questions for you, gotchas.
+4. Commits and pushes, then gives you three ways to resume.
+
+**Resuming (`/dx:handoff resume`, or in Codex)**
+
+```bash
+codex "Read HANDOFF.md and AGENTS.md, then continue from 'Next steps'. Run the verify commands before you say done."
+```
+
+```text
+/codex:rescue Read HANDOFF.md and continue from Next steps
+```
+
+On resume it first reruns the last passing check to confirm the starting point; when finished it deletes `HANDOFF.md` and ships as usual. **The original writer now becomes the reviewer.**
+
+### log-decisions
+
+**When**: the overnight playbook uses it automatically; call it yourself whenever you want an auditable decision trail.
+
+**Logging**: one row per decision in `decisions.tsv` (time, phase, decision, reason, evidence, result), written with the skill's script:
+
+```bash
+bash <skill-dir>/scripts/log.sh decisions.tsv build "use upsert, not insert" "webhooks are retried" "a1b2c3d" kept
+```
+
+**Next morning**: `/dx:log-decisions What did you do last night?` first lists **"look at these first"** (relaxed checks, reverted fixes, parked decisions, anything touching auth, money or data), then summarizes each phase, then lists what's waiting on you.
+
+---
+
+## Milestones: milestone and dinxnai
+
+**When**: a feature needs outside setup (accounts, keys, DNS, payments, an email service). This is the general version of the m0/m1/m2 approach used in flight-price-notifier.
+
+**Files**
+
+```text
+docs/milestones/m3-seat-alert/
+├── prerequisites.md   # accounts, key names (never values), env per environment, manual steps; anything the AI can check is ticked with evidence
+├── plan.md            # the architect design + implementation units
+└── checklist.md       # acceptance items, each mapped to a verify-app journey or query, with evidence and ✅ / ❌
+```
+
+**Division of work with dinxnai**: payments go through `ecpay-prerequisites` → `ecpay-integration` → `ecpay-checklist` (then `ecpay-go-live` before taking real money); custom domains go through the `domain-*` set. If `dinxnai` isn't installed, the first prerequisite is "install the dinxnai plugin".
+
+**New reusable services**: if this milestone integrates a service other projects will use too (a new email or payment provider, say), milestone suggests turning its prerequisites and checklist into a new skill set in dinxnai-skills.
+
+```text
+/dx:ding-mode milestone m3-seat-alert: email users when a seat opens up. List the prerequisites first.
+```
+
+---
+
+## Stack rules: stack-supabase / stack-vercel
+
+These two skills **don't need to be called by hand**. When a change touches the relevant files (`supabase/migrations/`, RLS, `vercel.json`, `api/`, env), Claude and Codex load them automatically based on their descriptions.
+
+**stack-supabase highlights**
+
+- Schema changes are always migration files (`supabase migration new`), never dashboard edits
+- New tables enable RLS in the same migration, with one policy per operation
+- External IDs get unique constraints (payment trade numbers, webhook event IDs)
+- Apply locally with `supabase db reset`, regenerate types with `supabase gen types`, and commit the types with the migration
+- Before shipping: the RLS query, Supabase advisors, and a two-account check in verify-app that neither can see the other's rows
+- The service-role key stays on the server; `db push`, remote resets and edge function deploys always ask you first
+
+**stack-vercel highlights**
+
+- `VITE_*` values are bundled into the browser, so they may only hold public values; secrets are read only in `api/`
+- New env vars must exist in Development, Preview and Production, and be listed in `.env.example`
+- Every PR uses its preview as the verification surface: read the log when a build fails; once live, run a journey and check runtime errors
+- `--prod`, promote, rollback, and production env or domain changes always ask you first
+
+---
+
+## Setup and helpers: init-project / sharpen / dstack-help
+
+### init-project
+
+See "First run in a project" in the README. In addition:
+
+- It adapts CI to the project's package manager: bun for `bun.lock`, pnpm for `pnpm-lock.yaml`, npm otherwise. flight-price-notifier uses bun.
+- If `noUncheckedIndexedAccess` produces too many errors, leave it off and list it as a follow-up. **Don't** sprinkle `!` everywhere.
+- Old `ecpay-*` copies in `.claude/skills/` can be deleted once dinxnai is installed (it asks first).
+- Branch protection is your call; it only gives you the command.
+
+### sharpen
+
+Rewrites a short request into a deeper prompt: what a top professional would also do, which raw material to start from, which tools to use, and what would prove the result is right. **It returns only the rewritten prompt and doesn't do the task.**
+
+```text
+/dx:sharpen Make the home page load faster
+```
+
+### dstack-help
+
+Ask "which skill fits this", and it gives you the skill name, the reason and a ready-to-paste prompt.
+
+---
+
+## Prompting tips
+
+Adapted from pstack's official list of pitfalls:
+
+- **State the goal and constraints, not the skill order.** The playbooks already set it.
+- **Give a finish condition that can pass or fail.** "Make it better" can't be verified; "`npm run check` passes and the verify-app subscribe journey ends with status active" can. "Work for 4 hours" is not a finish condition.
+- **Don't open with your guess at the cause.** The AI will only look where you point. Let it restate the problem first, then add your guess.
+- **Don't accept the first design.** Compare two options with architect.
+- **Don't let several agents share one working directory.** One branch or worktree per task.
+- **Don't let it run all night before you trust it.** Get verify-app solid first, then use overnight.
+- **A green build doesn't mean the feature works.** Always look at the real screen or data.
+- **The second time you correct the same mistake, use correct** instead of repeating yourself in chat.
+
+---
+---
+
+# 繁體中文
+
+[English](#dstack-usage-guide) · **繁體中文**
+
+**dstack 詳細用法**
 
 每個 skill 都依同樣的格式說明：**什麼時候用**、**怎麼叫**、**它會做什麼**、**產出什麼**、**範例**。Claude Code 的指令是 `/dx:<skill>`，Codex 是 `$<skill>`。下文寫 `/dx:` 的地方，在 Codex 裡都換成 `$`。
 

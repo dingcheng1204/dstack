@@ -1,4 +1,113 @@
-# Claude Code 與 Codex 的分工
+# Splitting work between Claude Code and Codex
+
+**English** · [繁體中文](#繁體中文)
+
+**Principle: Claude Code (Sonnet, Claude Pro) writes; Codex (ChatGPT Plus) reviews and takes over when needed.** Both read the same SKILL.md files and the same AGENTS.md.
+
+## Why this split
+
+- The MCP servers (Chrome DevTools, Supabase, Vercel, Notion), the hooks and your existing habits all live on the Claude Code side.
+- pstack's central rule, "the model that wrote it never approves it", only needs one model from each vendor, not a three-model review panel.
+- Codex has two usage limits (a 5-hour window and a weekly cap), and from December 2026 it shares its allowance with ChatGPT chat. That makes it better suited to short, high-value reviews than to long implementation sessions.
+
+## Installation
+
+```bash
+# 1. Log in to Codex CLI (with your ChatGPT account)
+codex login
+
+# 2. Make dstack and dinxnai skills visible to Codex
+~/code/dstack/scripts/install-codex.sh --agents-md
+#   If the two repos are not side by side: --dinxnai ~/path/to/dinxnai-skills
+```
+
+In Claude Code:
+
+```text
+/plugin marketplace add openai/codex-plugin-cc
+/plugin install codex@openai-codex
+/reload-plugins
+/codex:setup
+```
+
+## Four situations
+
+### 1. Review before opening a PR (the most common)
+
+`/dx:ship` runs `cross-review` automatically, and you can also call `/dx:cross-review` yourself. It tries, in order:
+
+1. `/codex:review --base main` (standard) or `/codex:adversarial-review --base main <risk areas>`. If Claude can't run a slash command itself, it asks you to type it, or goes straight to option 2.
+2. `codex exec -s read-only "$(cat .dstack/review-prompt.md)"`, with the result saved to `.dstack/reviews/<sha>.md`.
+3. If neither works, the `dx:reviewer` subagent, and the PR is labeled "same-family review".
+
+Use adversarial whenever the change touches auth, RLS, payments, webhooks, migrations or concurrency, or deletes data.
+
+**After the review**: Claude tries to reproduce every finding, **fixes only the reproducible ones**, and puts the results in a table in the PR.
+
+### 2. Automatic review on the PR
+
+Turn on automatic code review in Codex's GitHub integration (included in the Plus plan). It complements option 1: option 1 finds problems before the PR exists, this one comments on the PR itself. The same cross-review triage rule applies: fix only reproducible findings.
+
+### 3. Claude usage running low: hand off to Codex
+
+```text
+/dx:handoff
+```
+
+Claude commits and pushes, writes `HANDOFF.md`, and gives you the resume command:
+
+```bash
+codex "Read HANDOFF.md and AGENTS.md, then continue from 'Next steps'. Run the verify commands before you say done."
+```
+
+Or stay in Claude Code and let the plugin hand it to Codex in the background:
+
+```text
+/codex:rescue Read HANDOFF.md and continue from Next steps
+/codex:status
+/codex:result
+```
+
+When Codex is done, **Claude reviews**: run `$cross-review` in Codex, which does a read-only review with `claude -p`. Or, once Claude's allowance resets, review Codex's commits in Claude Code.
+
+### 4. Codex out of quota too
+
+`cross-review` falls back to `dx:reviewer` (Sonnet, read-only, checks `git status` before finishing). This is a same-family review; the PR says so, and you should read it more carefully.
+
+## Using dstack inside Codex
+
+- Call skills as `$ding-mode fix ...`, `$handoff resume`, `$ship`.
+- Codex doesn't get dstack's hooks, but the project's ESLint rules, CI (check + gitleaks) and branch protection still block it. That's why structural guardrails beat prompt rules: they don't care who wrote the code.
+- The dstack section in `~/.codex/AGENTS.md` (added by `--agents-md`) tells Codex to resume from a handoff note when there is one, to keep only reproducible findings when reviewing, and never to deploy or merge.
+
+## Usage strategy
+
+| Resource | Use it for | Avoid |
+|---|---|---|
+| Claude Pro (Sonnet) | Understanding, design, implementation, verify-app | Dumping bulk file reads into the main conversation (send them to `dx:scout`) |
+| Claude Haiku (scout) | Finding files, reading logs, writing summaries | Anything that needs judgment |
+| Codex (Plus) | Pre-PR reviews, taking over when Claude is cut off | Long implementation sessions, leaving the review gate on so every stop triggers a review |
+
+- **Leave codex-plugin-cc's review gate off for now** (it makes Codex review every time Claude stops); it burns too much allowance.
+- **Hand off before you hit the limit**, not after you're cut off without a handoff note.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `/codex:review` says you're not logged in | Run `codex login` in a terminal, then `/codex:setup` |
+| `codex exec` not found | Install Codex CLI and make sure it's on your PATH (`command -v codex`) |
+| Codex can't see `$ding-mode` | `ls -l ~/.agents/skills/ding-mode`; restart Codex |
+| Codex reviews keep raising style nits | The review prompt already forbids style findings; mark them "no action" in the cross-review triage table |
+
+---
+---
+
+# 繁體中文
+
+[English](#splitting-work-between-claude-code-and-codex) · **繁體中文**
+
+**Claude Code 與 Codex 的分工**
 
 **原則：Claude Code（Sonnet，Claude Pro）負責寫，Codex（ChatGPT Plus）負責審查與接手。** 兩邊讀的是同一份 SKILL.md 和同一份 AGENTS.md。
 

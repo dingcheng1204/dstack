@@ -1,4 +1,82 @@
-# dstack 設計
+# dstack design
+
+**English** · [繁體中文](#繁體中文)
+
+## Goals and constraints
+
+- **Users**: one person (later 2–3) building small-to-medium full-stack web apps: Vite + React + TypeScript, shadcn/Tailwind, Supabase, Vercel, occasionally Python (uv) and AWS Lambda.
+- **Tools**: Claude Code (Pro, Sonnet, occasionally hitting usage limits) and Codex CLI (ChatGPT Plus).
+- **Out of scope**: auto-merging, multi-model design bake-offs, launching a dozen cloud agents at once. These work well in pstack but need Cursor and a bigger budget.
+
+## Principles
+
+1. **The model that wrote it never approves it.** Claude writes → Codex reviews; Codex writes → Claude reviews.
+2. **Evidence first.** Done = the check passes + the result was observed on the real surface. Every claim is labeled measured, inferred or guessed.
+3. **Rules live in structure.** In order: architecture → types → lint or CI → tests → docs.
+4. **Save usage.** SKILL.md bodies stay under 160 lines with details loaded on demand; bulk reading goes to Haiku; reviews go to Codex.
+5. **One source, two tools.** Skills follow the agentskills standard, refer to each other by name only, and never reference files across skill folders. That lets the Claude Code plugin and Codex's symlinks use the same files.
+6. **Humans make irreversible decisions.** Deploys, remote databases, payments and merges are human calls, and the hooks block them a second time at the Bash level.
+
+## Two-layer architecture
+
+| Layer | Repo | Plugin | Contents |
+|---|---|---|---|
+| Workflow | dstack | `dx` | ding-mode, playbooks, verification, review, shipping, handoff, rules |
+| Domain | dinxnai-skills | `dinxnai` | Reusable "prerequisites → do → checklist" sets for ECPay, custom domains and similar |
+| Project | each project | (copied from templates) | AGENTS.md, verify-app, CI, ESLint rules, milestone files |
+
+dstack's marketplace lists both plugins. `dinxnai` uses `strict: false`, so the marketplace entry acts as its manifest and dinxnai-skills installs without any changes to that repo (tested with `claude plugin install`).
+
+## What was kept, simplified or dropped from pstack
+
+| pstack | dstack | Decision |
+|---|---|---|
+| poteto-mode (22 playbooks, 24 principles) | ding-mode (6 playbooks, 12 principles) | Simplified: only what small full-stack projects need |
+| how, why | how, why | Kept; why adds Notion as a source |
+| architect | architect | Rewritten around zod, Supabase and API contracts; always compares two options |
+| tdd | tdd | Kept the "only when the test path is cheap" spirit |
+| blast-radius | blast-radius | Kept the five-level proof ladder |
+| create-verification-skill | create-verify | Focused on Chrome DevTools / Playwright MCP and web journeys |
+| interrogate (three-model panel) | cross-review | Codex only; kept "keep only reproducible findings" |
+| opening-a-pr + babysit + shipping | ship | Merged into one, with a Vercel preview check; never merges |
+| correct | correct | Kept; the rule table lives in AGENTS.md |
+| show-me-your-work | log-decisions | Simplified to a TSV plus a morning summary |
+| pause-safely + session-pickup | handoff | **Strengthened**: used to hand work between Claude and Codex around usage limits |
+| (none) | milestone | New: generalizes the m0/m1/m2 three-file pattern and connects to dinxnai |
+| (none) | stack-supabase, stack-vercel | New: stack-specific rules |
+| (none) | init-project | New: project templates and guardrails |
+| sharpen | sharpen | Kept; runs only when called by hand |
+| poteto-help | dstack-help | Kept |
+| arena, swarm | — | Dropped: too expensive; architect compares two options when needed |
+| autopilot-full / -stack, orchestrate | overnight playbook | Simplified: one branch, one PR, no merge |
+| formal verification, statechart, hillclimb, trace forensics | — | Dropped: rarely needed in small web projects |
+| benny (Cursor Automations) | — | Dropped: runs only in Cursor |
+| Comment Sicko, unslop, ketchup | — | Not yet; add when needed |
+
+## Trust curve
+
+| Level | State | dstack equivalent |
+|---|---|---|
+| L1 | A human watches everything | Only how, why, architect |
+| L2 | The AI hands over evidence, a human merges after reading it | **Current target**: verify-app + cross-review + ship |
+| L3 | The AI picks up and reproduces work by itself | Future: a scheduled task or GitHub issue triggers the bug-fix playbook |
+| L4 | Auto-merge once an independent review panel passes | Not now; needs stable L2 evidence quality and more allowance |
+
+## Possible additions
+
+- `reflect`: after a long task, write what was learned back into skills.
+- `automate-me`: generate each person's own `-mode` from their transcripts (once the team is 2–3 people).
+- A scheduled task that triggers the bug-fix playbook from GitHub issues (L3).
+- A Playwright smoke test against the Vercel preview in CI.
+
+---
+---
+
+# 繁體中文
+
+[English](#dstack-design) · **繁體中文**
+
+**dstack 設計**
 
 ## 目標與限制
 
