@@ -1,5 +1,344 @@
 # dstack
 
+**English** · [繁體中文](#繁體中文)
+
+dstack is an AI development workflow for **solo developers and small teams (2–3 people)** building small-to-medium full-stack web apps (Vite + React + TypeScript, Supabase, Vercel). It ships as a Claude Code plugin, and the same skills work in Codex CLI.
+
+It rests on three ideas:
+
+1. **Claude Code writes, Codex reviews.** The model that wrote the code never approves it; review always goes to a different model family.
+2. **No evidence, not done.** "Done" means the check command passed *and* the behavior was observed on the real surface (screenshots, console output, database rows).
+3. **Rules live in structure.** If a type, an ESLint rule, CI or a hook can stop a mistake, it does not go in a prompt.
+
+The design is inspired by [pstack](https://github.com/cursor/plugins/tree/main/pstack) (Lauren Tan / poteto), keeping only what fits solo development and Claude Pro / ChatGPT Plus usage limits. See [docs/design.md](docs/design.md) for what was kept, simplified or dropped.
+
+```mermaid
+flowchart LR
+    R[Request] --> M["/dx:ding-mode<br/>pick a playbook"]
+    M --> U["Understand<br/>how / why"]
+    U --> D["Design<br/>architect"]
+    D --> B["Build<br/>tdd + hooks"]
+    B --> V["Verify<br/>verify-app screenshots"]
+    V --> X["Codex review<br/>cross-review"]
+    X -- reproducible findings --> B
+    X --> S["Open PR<br/>ship + Vercel preview"]
+    S --> H{You review evidence and merge}
+    H --> C["correct<br/>mistakes become lint / CI"]
+    C -. stronger environment .-> M
+```
+
+---
+
+## Contents
+
+- [Installation](#installation)
+- [First run in a project](#first-run-in-a-project)
+- [Skills](#skills)
+- [Everyday use](#everyday-use)
+- [Codex integration](#codex-integration)
+- [Hooks: automatic guardrails](#hooks-automatic-guardrails)
+- [Saving usage](#saving-usage)
+- [Updating and uninstalling](#updating-and-uninstalling)
+- [Repository layout](#repository-layout)
+- [Troubleshooting](#troubleshooting)
+- [More docs](#more-docs)
+
+---
+
+## Installation
+
+### Claude Code
+
+Run in Claude Code:
+
+```text
+/plugin marketplace add dingcheng1204/dstack
+/plugin install dx@dstack
+/plugin install dinxnai@dstack
+```
+
+| Plugin | Contents | Install when |
+|---|---|---|
+| `dx` | dstack itself: 18 skills, 2 subagents, 3 hooks | On every dev machine |
+| `dinxnai` | ECPay payments and custom-domain skill sets from [dinxnai-skills](https://github.com/dingcheng1204/dinxnai-skills) | When a project needs payments or a custom domain |
+
+After installing, skill commands carry a prefix: `/dx:ding-mode`, `/dinxnai:ecpay-checklist`. Claude Code does not auto-update third-party marketplaces by default; to turn it on, open `/plugin` → Marketplaces → `dstack` → Enable auto-update.
+
+Requirements: Claude Code, `python3` (used by the hooks; preinstalled on Ubuntu), `gh` (for PRs), Node 18+ (for MCP servers).
+
+### Codex CLI
+
+Codex reads skills from `~/.agents/skills/`. Clone the repo and run the installer; it symlinks each skill, so a later `git pull` updates them:
+
+```bash
+git clone https://github.com/dingcheng1204/dstack ~/code/dstack
+git clone https://github.com/dingcheng1204/dinxnai-skills ~/code/dinxnai-skills   # optional
+~/code/dstack/scripts/install-codex.sh --agents-md
+```
+
+- If both repos sit side by side, the installer links dinxnai-skills too; otherwise pass `--dinxnai <path>`.
+- `--agents-md` adds a short dstack section to `~/.codex/AGENTS.md` (only once).
+- Restart Codex afterwards. In Codex, call skills as `$ding-mode`, `$handoff` and so on.
+
+### Codex review plugin (recommended)
+
+Install OpenAI's official [codex-plugin-cc](https://github.com/openai/codex-plugin-cc) in Claude Code; `cross-review` uses it first:
+
+```text
+/plugin marketplace add openai/codex-plugin-cc
+/plugin install codex@openai-codex
+/reload-plugins
+/codex:setup
+```
+
+The plugin uses your local Codex CLI login, so it counts against your ChatGPT Plus Codex allowance.
+
+---
+
+## First run in a project
+
+Using flight-price-notifier as the example; about 30 minutes:
+
+1. **Set up the project**
+
+   ```text
+   /dx:init-project
+   ```
+
+   It adds only what is missing and never overwrites existing files: `AGENTS.md`, `CLAUDE.md` (which contains `@AGENTS.md`), CI (check + gitleaks), `eslint.dstack.js`, `tsconfig.dstack.json`, `.mcp.json`, `.gitignore` entries and `.agents/skills/`. It then walks you through adding a `check` script to `package.json`, merging the ESLint and tsconfig settings, and filling in AGENTS.md, and opens a PR. Without Claude, run `~/code/dstack/scripts/init-project.sh <project-path>` directly.
+
+2. **Create the app's own verification skill**
+
+   ```text
+   /dx:create-verify
+   ```
+
+   This generates `.agents/skills/verify-app/`: how to start the app, how to sign in, how to drive the UI with the Chrome DevTools MCP, and a feature map with one file per user journey. It runs one journey end to end before handing the skill over.
+
+3. **Start working**
+
+   ```text
+   /dx:ding-mode After pressing "Cancel" on the subscription page, the status doesn't update. Reproduce it first, then fix it, and prove it with verify-app screenshots.
+   ```
+
+4. **Read the evidence in the PR, then decide whether to merge.** The PR body includes the check output, screenshot paths, the Vercel preview link and the Codex review table.
+
+5. **When the same mistake happens a second time**
+
+   ```text
+   /dx:correct
+   ```
+
+   It turns that class of mistake into a lint, type or CI check and updates the rule table in AGENTS.md.
+
+---
+
+## Skills
+
+Full descriptions and examples are in [docs/usage.md](docs/usage.md) (Traditional Chinese).
+
+| Skill | Purpose | Claude Code | Codex |
+|---|---|---|---|
+| **ding-mode** | Router: picks a playbook and runs the other skills in order | `/dx:ding-mode <task>` | `$ding-mode` |
+| how | How a piece of code works (read-only) | `/dx:how <question>` | `$how` |
+| why | Why code is the way it is (git history, PRs, Notion) | `/dx:why <target>` | `$why` |
+| architect | Settle zod schemas, tables + RLS and API types before coding | `/dx:architect <change>` | `$architect` |
+| tdd | Write a failing test first, then fix (only when a cheap test path exists) | `/dx:tdd` | `$tdd` |
+| blast-radius | What else a change could break, proven by running code | `/dx:blast-radius` | `$blast-radius` |
+| create-verify | Generate the project's verify-app skill and feature map | `/dx:create-verify` | `$create-verify` |
+| cross-review | Review by the other model family (Codex ↔ Claude); keep only reproducible findings | `/dx:cross-review` | `$cross-review` |
+| ship | Tidy commits, run the gates, open the PR, check the Vercel preview; never merges | `/dx:ship` | `$ship` |
+| correct | Turn repeated mistakes into structural checks | `/dx:correct` | `$correct` |
+| handoff | Write `HANDOFF.md` to hand work over, or resume from it | `/dx:handoff` / `/dx:handoff resume` | `$handoff` |
+| log-decisions | Decision log `decisions.tsv` for long or overnight runs | `/dx:log-decisions` | `$log-decisions` |
+| milestone | Milestone in three files: prerequisites → plan → checklist | `/dx:milestone m3-<slug>` | `$milestone` |
+| stack-supabase | Supabase rules: migrations, RLS, generated types, advisors | Loads automatically when relevant | Same |
+| stack-vercel | Vercel rules: env vars, previews, runtime logs | Loads automatically when relevant | Same |
+| init-project | Set a project up for dstack | `/dx:init-project` | `$init-project` |
+| sharpen | Rewrite a short request into a deeper prompt (does not do the task) | `/dx:sharpen <request>` | `$sharpen` |
+| dstack-help | Ask which skill fits | `/dx:dstack-help` | `$dstack-help` |
+
+**Subagents (Claude Code only)**
+
+- `dx:scout`: Haiku, read-only. Finds files and writes summaries so the main conversation stays small.
+- `dx:reviewer`: read-only fallback reviewer for when Codex is unavailable. Its results are labeled "same-family review".
+
+**ding-mode's six playbooks**: `investigation` (read-only questions), `bug-fix` (reproduce first), `feature` (shape first), `refactor` (pin behavior first), `milestone` (milestones with outside setup), `overnight` (runs while you're away, keeps a decision log, never merges).
+
+---
+
+## Everyday use
+
+### Common prompts
+
+```text
+# Fix a bug
+/dx:ding-mode The route list on the home page sometimes shows duplicates. Reproduce first, then fix.
+
+# New feature, design first
+/dx:ding-mode Add a "remove route" feature. Run /dx:architect first and show me the schema and API shape; build it after I confirm.
+
+# Ask questions without changing code
+/dx:how How is the price-check Lambda triggered, and where are results written?
+/dx:why Why does the alerts table in supabase/migrations have a deleted_at column?
+
+# Assess risk before a change
+/dx:blast-radius I want to change profiles.plan from text to an enum
+
+# Milestone with outside setup
+/dx:ding-mode milestone m3-seat-alert: email when a seat opens up. List the prerequisites first; I'll set the keys myself.
+
+# Payments (needs the dinxnai plugin)
+/dinxnai:ecpay-prerequisites
+/dinxnai:ecpay-integration
+/dinxnai:ecpay-checklist
+
+# Open the PR (payment-related, so run an adversarial review)
+/dx:ship This touches payments. Use adversarial cross-review, focusing on double charges and webhook signature checks.
+
+# Before bed
+/dx:ding-mode I'm going to bed. Replace every direct supabase.from call in src/ with src/lib/api/.
+Finish condition: no supabase.from( left in src/components and npm run check passes. Don't merge.
+
+# Next morning
+/dx:log-decisions What did you do last night?
+```
+
+### When it stops to ask you
+
+The AI decides reversible things on its own. It always stops for the following, and the hooks block them a second time at the Bash level:
+
+- production deploys (`vercel --prod`, promote, rollback) and changes to Vercel env vars
+- `supabase db push`, edge function deploys, deleting data
+- anything involving real payments
+- force-pushing, pushing straight to `main`, merging PRs
+
+### Where evidence goes
+
+- Screenshots, console and network logs: `.dstack/evidence/<date>-<slug>/` (git-ignored).
+- Review results: `.dstack/reviews/<sha>.md`, summarized in the PR body.
+- Overnight decision log: `decisions.tsv`, committed only for large pieces of work.
+
+---
+
+## Codex integration
+
+Full details in [docs/codex.md](docs/codex.md) (Traditional Chinese).
+
+| Situation | What to do |
+|---|---|
+| Review before opening a PR | `cross-review` uses `/codex:review` (or `codex exec -s read-only` without the plugin); for auth, payments or migrations it switches to `/codex:adversarial-review` |
+| Review on the PR | Turn on Codex's automatic code review in GitHub (included in the Plus plan) |
+| Claude usage running low | `/dx:handoff` writes a handoff note; then `/codex:rescue Read HANDOFF.md and continue`, or open Codex: `codex "Read HANDOFF.md and AGENTS.md, then continue"` |
+| Codex wrote it, Claude reviews | `$cross-review` in Codex runs a read-only review with `claude -p` |
+| Codex out of quota too | Falls back to the `dx:reviewer` subagent; the PR is labeled "same-family review" |
+
+> From December 2026, ChatGPT Plus chat and Codex share one usage allowance. Keep Codex for short, high-value reviews and handoffs rather than long implementation sessions.
+
+---
+
+## Hooks: automatic guardrails
+
+The `dx` plugin ships three hooks that run only in Claude Code. Codex does not get this layer, but CI applies to both tools.
+
+| Hook | When | What it does |
+|---|---|---|
+| `guard_files.py` | Before a file edit | Blocks edits to env files such as `.env` and `.env.local`, and to anything inside `.git/` (`.env.example` stays editable) |
+| `guard_bash.py` | Before a Bash command | **Blocks**: force-push without a lease, `rm -rf` on `/`, `~` or `$HOME`, `supabase db reset --linked`. **Asks you**: `vercel --prod`, promote, rollback, Vercel env changes, `supabase db push`, edge function deploys, pushes to `main`, `gh pr merge` |
+| `post_edit_check.py` | After a file edit | Runs the project's own ESLint on the edited JS/TS file (ruff for Python) and reports problems back to Claude to fix. Set `DSTACK_TSC=1` to also run `tsc --noEmit` |
+
+To turn all hooks off temporarily: `DSTACK_GUARD_OFF=1 claude`.
+
+---
+
+## Saving usage
+
+- **Always-on cost**: `dx` adds about 1.6k tokens to every session (only skill names and descriptions stay loaded); `dinxnai` adds about 1k. Disable `dinxnai` in `/plugin` when you don't need payments or domains.
+- **Send bulk reading to `dx:scout`** (Haiku) and keep only summaries in the main conversation.
+- **Use `/clear` between tasks** and keep AGENTS.md under about 120 lines.
+- **Let Codex do reviews** so Claude's allowance goes to implementation.
+- **Run `/dx:handoff` before you hit the limit**, not after you're cut off.
+
+---
+
+## Updating and uninstalling
+
+```text
+# Claude Code
+/plugin marketplace update dstack
+/plugin uninstall dx@dstack
+```
+
+```bash
+# Codex
+cd ~/code/dstack && git pull                      # symlinks point at the new version automatically
+~/code/dstack/scripts/install-codex.sh --uninstall
+```
+
+---
+
+## Repository layout
+
+```text
+dstack/
+├── .claude-plugin/
+│   ├── plugin.json          # plugin "dx"
+│   └── marketplace.json     # lists dx (this repo) and dinxnai (the dinxnai-skills repo)
+├── skills/                  # 18 skills (agentskills standard, shared by Claude Code and Codex)
+│   ├── ding-mode/           # SKILL.md + playbooks/ + references/principles.md
+│   └── ...
+├── agents/                  # scout.md, reviewer.md
+├── hooks/                   # hooks.json + scripts/*.py
+├── scripts/                 # install-codex.sh, init-project.sh, check_skills.py
+├── tests/                   # tests for hooks and scripts
+├── docs/                    # usage, codex, design, dinxnai-skills
+└── .github/workflows/ci.yml # skill lint + tests
+```
+
+Working on dstack itself:
+
+```bash
+python3 scripts/check_skills.py           # frontmatter, length, reference paths, manifests
+python3 -m unittest discover -s tests     # hook and script tests
+claude plugin validate .                  # Claude Code's official validation
+```
+
+Each SKILL.md body stays under 160 lines; details go in that skill's own `references/`. Skills refer to each other by name only and never reference files across skill folders, so Codex's symlinks keep working.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `/dx:` commands not found | Check that `dx@dstack` is enabled in `/plugin`, then run `/reload-plugins` |
+| Codex can't see the skills | Check the symlinks with `ls -l ~/.agents/skills`; restart Codex |
+| `cross-review` can't find Codex | Install Codex CLI and run `codex login`, or install codex-plugin-cc; until then it falls back to `dx:reviewer` |
+| A hook blocked something by mistake | Read the reason in the message; if you really mean it, set `DSTACK_GUARD_OFF=1` or run the command yourself in a terminal |
+| The post-edit check is slow | It only lints the one edited file; if you turned on `DSTACK_TSC=1`, turn it off |
+| Installing `dinxnai` fails | See [docs/dinxnai-skills.md](docs/dinxnai-skills.md); you can add a `plugin.json` to dinxnai-skills |
+
+---
+
+## More docs
+
+The detailed docs are in Traditional Chinese:
+
+- [docs/usage.md](docs/usage.md): detailed usage and examples for every skill and playbook
+- [docs/codex.md](docs/codex.md): splitting work between Claude Code and Codex, handoffs, usage
+- [docs/design.md](docs/design.md): design principles, and what was kept, simplified or dropped from pstack
+- [docs/dinxnai-skills.md](docs/dinxnai-skills.md): how the domain skill library plugs in
+- [CHANGELOG.md](CHANGELOG.md)
+
+License: MIT.
+
+---
+---
+
+# 繁體中文
+
+[English](#dstack) · **繁體中文**
+
 dstack 是一套給**個人或 2–3 人團隊**開發中小型全端網頁（Vite + React + TypeScript、Supabase、Vercel）的 AI 開發工作流程，以 Claude Code plugin 發佈，skill 也能直接給 Codex CLI 使用。
 
 核心三件事：
