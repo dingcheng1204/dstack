@@ -1,6 +1,6 @@
 ---
 name: ding-mode
-description: "dstack's router for any non-trivial coding task in a small full-stack web project (Vite/React/TS, Supabase, Vercel). Picks a playbook (bug-fix, feature, refactor, investigation, milestone, overnight), runs the other dstack skills as steps need them, and ends every task with evidence. Use for /ding-mode, 'ding mode', '用 dstack 做', or any request that needs rigor."
+description: "dstack's router for any non-trivial coding task in a small full-stack web project (Vite/React/TS, Supabase, Vercel). Picks a playbook (bug-fix, feature, refactor, investigation, milestone, overnight, issue), runs the other dstack skills as steps need them, and ends every task with evidence. Use for /ding-mode, 'ding mode', '用 dstack 做', or any request that needs rigor."
 disable-model-invocation: true
 ---
 
@@ -25,6 +25,7 @@ Other dstack skills are named in **bold**. To run one, read `../<name>/SKILL.md`
 | `refactor` | Structure changes, behavior must not. |
 | `milestone` | A product milestone with outside setup (keys, accounts, DNS, payments). Runs prerequisites -> build -> checklist. |
 | `overnight` | The human is away. Long run with a decision log. Never merges. |
+| `issue` | Started by GitHub Actions from an issue labeled `ai-fix` or an `@claude` comment. Unattended; ends in a draft PR or questions on the issue. |
 
 Shipping is the last step of every code playbook: run **ship**.
 
