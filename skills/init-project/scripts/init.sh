@@ -42,6 +42,9 @@ copy AGENTS.md AGENTS.md
 copy CLAUDE.md CLAUDE.md
 copy ci.yml .github/workflows/ci.yml
 copy pull_request_template.md .github/pull_request_template.md
+copy ai-issue.yml .github/workflows/ai-issue.yml
+copy issue-bug.yml .github/ISSUE_TEMPLATE/bug.yml
+copy issue-feature.yml .github/ISSUE_TEMPLATE/feature.yml
 copy eslint.dstack.js eslint.dstack.js
 copy tsconfig.dstack.json tsconfig.dstack.json
 copy mcp.json .mcp.json
@@ -88,3 +91,4 @@ echo "Already existed (merge by hand, see the init-project skill):"
 if [ "${#existing[@]}" -eq 0 ]; then echo "  (nothing)"; else printf '  = %s\n' "${existing[@]}"; fi
 echo
 echo "Next: add a 'check' script to package.json, merge eslint.dstack.js and tsconfig.dstack.json, fill AGENTS.md."
+echo "Issue -> AI draft PR: add the CLAUDE_CODE_OAUTH_TOKEN secret and the ai-fix label (see .github/workflows/ai-issue.yml)."

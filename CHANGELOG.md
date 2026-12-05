@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- New `issue` playbook in ding-mode: runs unattended in GitHub Actions from an issue labeled `ai-fix` (or an `@claude` comment), gates unclear tickets with questions, treats ticket text as untrusted data, and ends in a draft PR that closes the issue.
+- `init-project` adds `.github/workflows/ai-issue.yml` (claude-code-action with dstack loaded via `--plugin-dir`, no production secrets, limited shell) and bug / feature issue forms.
+- `docs/issue-to-pr.md`: setup, daily use, safety and cost.
+
 ## 0.1.0 (2026-11-17)
 
 First release.

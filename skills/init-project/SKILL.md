@@ -1,6 +1,6 @@
 ---
 name: init-project
-description: "Set up an existing web repo for dstack: AGENTS.md (with CLAUDE.md importing it), a CI workflow (check + gitleaks), an ESLint rule set that keeps secrets and model SDKs out of the browser bundle, strict TypeScript flags, .mcp.json for Chrome DevTools / Playwright / Context7, .agents/skills shared with Claude Code, and .gitignore entries. Never overwrites existing files. Use for /init-project, '初始化專案', 'set up dstack in this repo'."
+description: "Set up an existing web repo for dstack: AGENTS.md (with CLAUDE.md importing it), a CI workflow (check + gitleaks), an issue -> AI draft PR workflow with bug and feature issue forms, an ESLint rule set that keeps secrets and model SDKs out of the browser bundle, strict TypeScript flags, .mcp.json for Chrome DevTools / Playwright / Context7, .agents/skills shared with Claude Code, and .gitignore entries. Never overwrites existing files. Use for /init-project, '初始化專案', 'set up dstack in this repo'."
 disable-model-invocation: true
 ---
 
@@ -18,7 +18,7 @@ It copies each asset only if the target does not exist, appends missing `.gitign
 
 ## 2. Merge by hand what already existed
 
-- **package manager**: detect it (`bun.lock` -> bun, `pnpm-lock.yaml` -> pnpm, `package-lock.json` -> npm) and adapt `.github/workflows/ci.yml` (bun: `oven-sh/setup-bun@v2`, `bun install --frozen-lockfile`, `bun run check`; pnpm: `pnpm/action-setup@v4`, `pnpm install --frozen-lockfile`).
+- **package manager**: detect it (`bun.lock` -> bun, `pnpm-lock.yaml` -> pnpm, `package-lock.json` -> npm) and adapt `.github/workflows/ci.yml` and `.github/workflows/ai-issue.yml` (bun: `oven-sh/setup-bun@v2`, `bun install --frozen-lockfile`, `bun run check`; pnpm: `pnpm/action-setup@v4`, `pnpm install --frozen-lockfile`).
 - **`check` script** in `package.json`: one command that runs everything CI runs, in this order, using what the project has:
   `"check": "tsc --noEmit && eslint . && vitest run && vite build"` (drop the parts the project lacks; keep `typecheck` / `lint` / `test` scripts if they exist and chain them).
 - **ESLint**: merge `assets/eslint.dstack.js` into `eslint.config.js` (`import dstack from './eslint.dstack.js'` then spread `...dstack` at the end of the exported array). Adjust the restricted package list to what the project could misuse. Run `npx eslint .` and fix or explicitly allow-list existing violations with a dated comment.
@@ -41,3 +41,4 @@ Replace every `<...>` with facts from the repo: stack, commands, folder map, ver
 - **create-verify** to build the verify-app skill.
 - Turn on branch protection for `main` requiring the `check` job: `gh api -X PUT repos/<owner>/<repo>/branches/main/protection ...` or the GitHub settings page. This is the human's call.
 - Install codex-plugin-cc for **cross-review**.
+- Issue -> AI draft PR (`.github/workflows/ai-issue.yml`): the human runs `claude setup-token` and saves it as the repo secret `CLAUDE_CODE_OAUTH_TOKEN` (or `ANTHROPIC_API_KEY` for shared repos), installs the Claude GitHub App, and creates the `ai-fix` label. Until then the workflow fails on any `ai-fix` label, so say so in the PR. Delete the workflow if the project does not want it.

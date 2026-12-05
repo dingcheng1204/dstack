@@ -31,7 +31,7 @@ dstack's marketplace lists both plugins. `dinxnai` uses `strict: false`, so the 
 
 | pstack | dstack | Decision |
 |---|---|---|
-| poteto-mode (22 playbooks, 24 principles) | ding-mode (6 playbooks, 12 principles) | Simplified: only what small full-stack projects need |
+| poteto-mode (22 playbooks, 24 principles) | ding-mode (7 playbooks, 12 principles) | Simplified: only what small full-stack projects need |
 | how, why | how, why | Kept; why adds Notion as a source |
 | architect | architect | Rewritten around zod, Supabase and API contracts; always compares two options |
 | tdd | tdd | Kept the "only when the test path is cheap" spirit |
@@ -59,14 +59,13 @@ dstack's marketplace lists both plugins. `dinxnai` uses `strict: false`, so the 
 |---|---|---|
 | L1 | A human watches everything | Only how, why, architect |
 | L2 | The AI hands over evidence, a human merges after reading it | **Current target**: verify-app + cross-review + ship |
-| L3 | The AI picks up and reproduces work by itself | Future: a scheduled task or GitHub issue triggers the bug-fix playbook |
+| L3 | The AI picks up and reproduces work by itself | `issue` playbook: the `ai-fix` label on a GitHub issue starts a run that ends in a draft PR ([issue-to-pr.md](issue-to-pr.md)) |
 | L4 | Auto-merge once an independent review panel passes | Not now; needs stable L2 evidence quality and more allowance |
 
 ## Possible additions
 
 - `reflect`: after a long task, write what was learned back into skills.
 - `automate-me`: generate each person's own `-mode` from their transcripts (once the team is 2–3 people).
-- A scheduled task that triggers the bug-fix playbook from GitHub issues (L3).
 - A Playwright smoke test against the Vercel preview in CI.
 
 ---
@@ -107,7 +106,7 @@ dstack 的 marketplace 同時列出兩個 plugin。`dinxnai` 用 `strict: false`
 
 | pstack | dstack | 處理 |
 |---|---|---|
-| poteto-mode（22 本 playbook、24 條原則） | ding-mode（6 本 playbook、12 條原則） | 簡化：只留小型全端專案用得到的 |
+| poteto-mode（22 本 playbook、24 條原則） | ding-mode（7 本 playbook、12 條原則） | 簡化：只留小型全端專案用得到的 |
 | how、why | how、why | 保留；why 多了 Notion 當來源 |
 | architect | architect | 改寫成針對 zod、Supabase、API 契約，固定比兩個方案 |
 | tdd | tdd | 保留「只在測試路徑便宜時用」的精神 |
@@ -135,12 +134,11 @@ dstack 的 marketplace 同時列出兩個 plugin。`dinxnai` 用 `strict: false`
 |---|---|---|
 | L1 | 人全程盯 | 只用 how、why、architect |
 | L2 | AI 交證據，人看證據合併 | **目前目標**：verify-app + cross-review + ship |
-| L3 | AI 自己接單、重現 | 未來：用排程任務或 GitHub issue 觸發 bug-fix playbook |
+| L3 | AI 自己接單、重現 | `issue` playbook：GitHub issue 加上 `ai-fix` label 就開始跑，結果是一張 draft PR（[issue-to-pr.md](issue-to-pr.md#繁體中文)） |
 | L4 | 獨立驗收團全過就自動合併 | 暫不做；要等 L2 的證據品質穩定，而且需要更多額度 |
 
 ## 未來可能加的
 
 - `reflect`：長任務結束後，把學到的做法寫回 skill。
 - `automate-me`：從對話紀錄產生每個人自己的 `-mode`（團隊有 2–3 人時）。
-- 從 GitHub issue 觸發 bug-fix playbook 的排程任務（L3）。
 - Playwright 對 Vercel preview 的 smoke test 放進 CI。
