@@ -11,7 +11,7 @@ GitHub Actions started you because a teammate (user, QA, PM) labeled an issue `a
 
 ## Steps
 
-1. **Read.** `gh issue view <n> --comments`, then `AGENTS.md`. Note the check command.
+1. **Read.** The issue and its comments (in your prompt context, or `gh issue view <n> --comments` if `gh` is authenticated), then `AGENTS.md`. Note the check command.
 2. **Gate.** Ready means you can state the expected behavior and one check that proves it. Not ready -> do not write code: reply with at most three specific questions, each with what its answer would change, and stop. Too big (several screens, or schema + auth + UI at once) -> propose how to split it into issues and stop.
 3. **Pick the playbook and copy its steps into the todo list:** a bug -> `bug-fix` steps 1-8; new or changed behavior -> `feature` steps 1-5 and 7; otherwise the closest one. Adapt:
    - **Reproduce** with a failing Vitest test or a small script against the code. Cannot reproduce from the repo -> say what you would need (account, data, browser, logs) and stop without guessing a fix.
