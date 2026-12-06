@@ -107,7 +107,7 @@ Using flight-price-notifier as the example; about 30 minutes:
    /dx:init-project
    ```
 
-   It adds only what is missing and never overwrites existing files: `AGENTS.md`, `CLAUDE.md` (which contains `@AGENTS.md`), CI (check + gitleaks), an issue -> AI draft PR workflow with bug and feature issue forms, `eslint.dstack.js`, `tsconfig.dstack.json`, `.mcp.json`, `.gitignore` entries and `.agents/skills/`. It then walks you through adding a `check` script to `package.json`, merging the ESLint and tsconfig settings, and filling in AGENTS.md, and opens a PR. Without Claude, run `~/code/dstack/scripts/init-project.sh <project-path>` directly.
+   It adds only what is missing and never overwrites existing files: `AGENTS.md`, `CLAUDE.md` (which contains `@AGENTS.md`), CI (check + gitleaks), an issue -> AI branch + PR link workflow with bug and feature issue forms, `eslint.dstack.js`, `tsconfig.dstack.json`, `.mcp.json`, `.gitignore` entries and `.agents/skills/`. It then walks you through adding a `check` script to `package.json`, merging the ESLint and tsconfig settings, and filling in AGENTS.md, and opens a PR. Without Claude, run `~/code/dstack/scripts/init-project.sh <project-path>` directly.
 
 2. **Create the app's own verification skill**
 
@@ -165,7 +165,7 @@ Full descriptions and examples are in [docs/usage.md](docs/usage.md).
 - `dx:scout`: Haiku, read-only. Finds files and writes summaries so the main conversation stays small.
 - `dx:reviewer`: read-only fallback reviewer for when Codex is unavailable. Its results are labeled "same-family review".
 
-**ding-mode's seven playbooks**: `investigation` (read-only questions), `bug-fix` (reproduce first), `feature` (shape first), `refactor` (pin behavior first), `milestone` (milestones with outside setup), `overnight` (runs while you're away, keeps a decision log, never merges), `issue` (runs in GitHub Actions when a teammate's issue gets the `ai-fix` label, ends in a draft PR; see [docs/issue-to-pr.md](docs/issue-to-pr.md)).
+**ding-mode's seven playbooks**: `investigation` (read-only questions), `bug-fix` (reproduce first), `feature` (shape first), `refactor` (pin behavior first), `milestone` (milestones with outside setup), `overnight` (runs while you're away, keeps a decision log, never merges), `issue` (runs in GitHub Actions when a teammate's issue gets the `ai-fix` label, ends in a pushed branch with a one-click PR link; see [docs/issue-to-pr.md](docs/issue-to-pr.md)).
 
 ---
 
@@ -328,7 +328,7 @@ Each doc has an English version first and the Traditional Chinese version after 
 
 - [docs/walkthrough.md](docs/walkthrough.md): real scenarios step by step (install, first run in a project, adding a feature, fixing a bug)
 - [docs/usage.md](docs/usage.md): detailed usage and examples for every skill and playbook
-- [docs/issue-to-pr.md](docs/issue-to-pr.md): teammates file issues, the `ai-fix` label turns them into draft PRs
+- [docs/issue-to-pr.md](docs/issue-to-pr.md): teammates file issues, the `ai-fix` label turns them into ready-to-open PRs
 - [docs/codex.md](docs/codex.md): splitting work between Claude Code and Codex, handoffs, usage
 - [docs/design.md](docs/design.md): design principles, and what was kept, simplified or dropped from pstack
 - [docs/dinxnai-skills.md](docs/dinxnai-skills.md): how the domain skill library plugs in
@@ -448,7 +448,7 @@ git clone https://github.com/dingcheng1204/dinxnai-skills ~/code/dinxnai-skills 
    /dx:init-project
    ```
 
-   它會補上缺的檔案，已經存在的檔案一律不覆蓋：`AGENTS.md`、`CLAUDE.md`（內容是 `@AGENTS.md`）、CI（check + gitleaks）、issue 轉 AI draft PR 的 workflow 與 bug / 功能 issue 表單、`eslint.dstack.js`、`tsconfig.dstack.json`、`.mcp.json`、`.gitignore` 條目，以及 `.agents/skills/`。接著它會引導你把 `check` script 加進 `package.json`、合併 ESLint 與 tsconfig、填好 AGENTS.md，最後開一張 PR。也可以不透過 Claude，直接跑 `~/code/dstack/scripts/init-project.sh <專案路徑>`。
+   它會補上缺的檔案，已經存在的檔案一律不覆蓋：`AGENTS.md`、`CLAUDE.md`（內容是 `@AGENTS.md`）、CI（check + gitleaks）、issue 轉 AI 分支加 PR 連結的 workflow 與 bug / 功能 issue 表單、`eslint.dstack.js`、`tsconfig.dstack.json`、`.mcp.json`、`.gitignore` 條目，以及 `.agents/skills/`。接著它會引導你把 `check` script 加進 `package.json`、合併 ESLint 與 tsconfig、填好 AGENTS.md，最後開一張 PR。也可以不透過 Claude，直接跑 `~/code/dstack/scripts/init-project.sh <專案路徑>`。
 
 2. **建立這個 app 專屬的驗證 skill**
 
@@ -506,7 +506,7 @@ git clone https://github.com/dingcheng1204/dinxnai-skills ~/code/dinxnai-skills 
 - `dx:scout`：Haiku，唯讀，負責找檔案與寫摘要，省主對話的用量。
 - `dx:reviewer`：Codex 不能用時的備用審查者，唯讀，結果會標成「同家族審查」。
 
-**ding-mode 的 7 本 playbook**：`investigation`（唯讀問答）、`bug-fix`（先重現）、`feature`（先定形狀）、`refactor`（先鎖住行為）、`milestone`（有外部設定的里程碑）、`overnight`（你不在時跑，有決策紀錄，不合併）、`issue`（隊友的 issue 被加上 `ai-fix` label 時在 GitHub Actions 裡跑，結果是一張 draft PR；見 [docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)）。
+**ding-mode 的 7 本 playbook**：`investigation`（唯讀問答）、`bug-fix`（先重現）、`feature`（先定形狀）、`refactor`（先鎖住行為）、`milestone`（有外部設定的里程碑）、`overnight`（你不在時跑，有決策紀錄，不合併）、`issue`（隊友的 issue 被加上 `ai-fix` label 時在 GitHub Actions 裡跑，結果是推好的分支和一鍵開 PR 的連結；見 [docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)）。
 
 ---
 
@@ -667,7 +667,7 @@ claude plugin validate .                  # Claude Code 官方檢查
 
 - [docs/walkthrough.md](docs/walkthrough.md)：真實情境逐步示範（安裝、第一次進專案、加新功能、修 bug）
 - [docs/usage.md](docs/usage.md)：每個 skill 與 playbook 的詳細用法和範例
-- [docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)：隊友開 issue，加上 `ai-fix` label 就變成 draft PR
+- [docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)：隊友開 issue，加上 `ai-fix` label 就變成可以一鍵開的 PR
 - [docs/codex.md](docs/codex.md)：Claude Code 與 Codex 的分工、交接、用量
 - [docs/design.md](docs/design.md)：設計原則，以及從 pstack 保留、簡化、捨棄了什麼
 - [docs/dinxnai-skills.md](docs/dinxnai-skills.md)：領域 skill 庫怎麼接上

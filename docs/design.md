@@ -59,7 +59,7 @@ dstack's marketplace lists both plugins. `dinxnai` uses `strict: false`, so the 
 |---|---|---|
 | L1 | A human watches everything | Only how, why, architect |
 | L2 | The AI hands over evidence, a human merges after reading it | **Current target**: verify-app + cross-review + ship |
-| L3 | The AI picks up and reproduces work by itself | `issue` playbook: the `ai-fix` label on a GitHub issue starts a run that ends in a draft PR ([issue-to-pr.md](issue-to-pr.md)) |
+| L3 | The AI picks up and reproduces work by itself | `issue` playbook: the `ai-fix` label on a GitHub issue starts a run that ends in a pushed branch and a one-click PR link ([issue-to-pr.md](issue-to-pr.md)) |
 | L4 | Auto-merge once an independent review panel passes | Not now; needs stable L2 evidence quality and more allowance |
 
 ## Possible additions
@@ -67,6 +67,8 @@ dstack's marketplace lists both plugins. `dinxnai` uses `strict: false`, so the 
 - `reflect`: after a long task, write what was learned back into skills.
 - `automate-me`: generate each person's own `-mode` from their transcripts (once the team is 2–3 people).
 - A Playwright smoke test against the Vercel preview in CI.
+- Jira intake: Jira Automation opens a GitHub issue and starts the flow; after merge, GitHub for Jira moves the ticket to Done.
+- Let issues filed by a bot (an in-game report backend, the Jira bridge) trigger runs: `allowed_bots` limited to your own App, or a `repository_dispatch` entry point.
 
 ---
 ---
@@ -134,7 +136,7 @@ dstack 的 marketplace 同時列出兩個 plugin。`dinxnai` 用 `strict: false`
 |---|---|---|
 | L1 | 人全程盯 | 只用 how、why、architect |
 | L2 | AI 交證據，人看證據合併 | **目前目標**：verify-app + cross-review + ship |
-| L3 | AI 自己接單、重現 | `issue` playbook：GitHub issue 加上 `ai-fix` label 就開始跑，結果是一張 draft PR（[issue-to-pr.md](issue-to-pr.md#繁體中文)） |
+| L3 | AI 自己接單、重現 | `issue` playbook：GitHub issue 加上 `ai-fix` label 就開始跑，結果是推好的分支和一鍵開 PR 的連結（[issue-to-pr.md](issue-to-pr.md#繁體中文)） |
 | L4 | 獨立驗收團全過就自動合併 | 暫不做；要等 L2 的證據品質穩定，而且需要更多額度 |
 
 ## 未來可能加的
@@ -142,3 +144,5 @@ dstack 的 marketplace 同時列出兩個 plugin。`dinxnai` 用 `strict: false`
 - `reflect`：長任務結束後，把學到的做法寫回 skill。
 - `automate-me`：從對話紀錄產生每個人自己的 `-mode`（團隊有 2–3 人時）。
 - Playwright 對 Vercel preview 的 smoke test 放進 CI。
+- Jira 接入：Jira Automation 收到單子就在 GitHub 開 issue 並觸發流程；merge 後透過 GitHub for Jira 把單子改成 Done。
+- 讓 bot（例如遊戲內回報後端、Jira 橋接）開的 issue 也能觸發：`allowed_bots` 只放自己的 App，或改用 `repository_dispatch`。
