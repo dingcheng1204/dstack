@@ -286,6 +286,11 @@ jobs:
             printf '%s\n' "Screenshots from dstack AI runs, shown in PR comments. Not code; safe to delete old folders." > README.md
             git add README.md
           fi
+          # Hosts that build every branch (Vercel) must skip this one: it has no app to build.
+          if [ ! -f vercel.json ]; then
+            printf '%s\n' '{ "git": { "deploymentEnabled": false } }' > vercel.json
+            git add vercel.json
+          fi
           mkdir -p "$dir/verifier" "$dir/author"
           for f in $verifier; do cp "$f" "$dir/verifier/"; done
           for f in $author; do cp "$f" "$dir/author/"; done

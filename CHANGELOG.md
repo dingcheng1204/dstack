@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2 (2026-12-09)
+
+- The `ai-screenshots` branch gets a `vercel.json` with `git.deploymentEnabled: false`, so Vercel no longer tries to build it (it has only images; every push sent a "Preview deployment failed: npm ci" email). Added to existing branches on the next run too.
+- Caller template pins `v0.4.2`.
+
 ## 0.4.1 (2026-12-09)
 
 First run of the reusable workflow (Isometric Arena #46 -> PR #47) worked end to end and showed three gaps:

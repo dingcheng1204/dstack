@@ -34,7 +34,7 @@ jobs:
     concurrency:
       group: ai-issue-${{ github.event.issue.number || github.event.pull_request.number }}
       cancel-in-progress: false
-    uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.4.1
+    uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.4.2
     secrets: inherit
     permissions:
       contents: write

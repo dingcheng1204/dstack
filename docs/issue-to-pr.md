@@ -40,7 +40,7 @@ Already set up the project? Run `/dx:init-project` again; it only adds what is m
 
 ## Setup (once per repo)
 
-The project's `.github/workflows/ai-issue.yml` is ~15 lines: it calls dstack's reusable workflow (`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.4.1`, `secrets: inherit`) and passes a few inputs: `node-version` or `node-version-file`, `ui-paths`, optional `project-hints` and `author-model`. All the logic lives in dstack.
+The project's `.github/workflows/ai-issue.yml` is ~15 lines: it calls dstack's reusable workflow (`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.4.2`, `secrets: inherit`) and passes a few inputs: `node-version` or `node-version-file`, `ui-paths`, optional `project-hints` and `author-model`. All the logic lives in dstack.
 
 0. **dstack access (only while dstack is private).** In dstack: Settings → Actions → General → Access → "Accessible from repositories owned by the user". Without it the caller fails with "workflow was not found".
 1. **Token.** Run `claude setup-token` locally and save the result as the repo secret `CLAUDE_CODE_OAUTH_TOKEN`. Runs then count against your Claude subscription. The token belongs to one person's subscription, so for shared or team repos use an API key from the Claude Console as `ANTHROPIC_API_KEY` instead (the reusable workflow uses whichever secret exists).
@@ -48,7 +48,7 @@ The project's `.github/workflows/ai-issue.yml` is ~15 lines: it calls dstack's r
 3. **Label.** `gh label create ai-fix --color 7057ff --description "Let the AI try this"`.
 4. **dstack read token (only while dstack is private).** A run's own `GITHUB_TOKEN` cannot read another private repo. Create a fine-grained token with access to `dingcheng1204/dstack` only and **Contents: Read-only**, and save it as the repo secret `DSTACK_READ_TOKEN`.
 5. **Package manager.** The reusable workflow uses npm (`npm ci`, `npm run test:e2e`).
-6. **dstack version.** The tag after `@` (`@v0.4.1`) pins everything: workflow, playbooks, hooks. Bump it when you want a newer dstack; `/dx:doctor` tells you when one exists.
+6. **dstack version.** The tag after `@` (`@v0.4.2`) pins everything: workflow, playbooks, hooks. Bump it when you want a newer dstack; `/dx:doctor` tells you when one exists.
 7. **Project hints.** Put how to serve the app and the test hooks in `AGENTS.md` (section "For the AI's browser walk"); `project-hints` is for anything the agents need that AGENTS.md doesn't say.
 
 Then run `/dx:doctor` in the project: it checks each item above (secrets by name only) and prints the fix for anything missing. Never paste a token into a chat; set secrets with `gh secret set <NAME>`, which reads it without echoing.
@@ -104,7 +104,7 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 
 ## 設定（每個 repo 一次）
 
-專案的 `.github/workflows/ai-issue.yml` 只有約 15 行：呼叫 dstack 的可重用 workflow（`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.4.1`、`secrets: inherit`），再傳幾個參數：`node-version` 或 `node-version-file`、`ui-paths`，選用的 `project-hints` 和 `author-model`。邏輯全部在 dstack 裡。
+專案的 `.github/workflows/ai-issue.yml` 只有約 15 行：呼叫 dstack 的可重用 workflow（`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.4.2`、`secrets: inherit`），再傳幾個參數：`node-version` 或 `node-version-file`、`ui-paths`，選用的 `project-hints` 和 `author-model`。邏輯全部在 dstack 裡。
 
 0. **開放 dstack（dstack 是私有 repo 時才需要）**：在 dstack 的 Settings → Actions → General → Access 選「Accessible from repositories owned by the user」。沒開的話，呼叫端會失敗並顯示「workflow was not found」。
 1. **Token**：本機跑 `claude setup-token`，把結果存成 repo secret `CLAUDE_CODE_OAUTH_TOKEN`，執行時就吃你的 Claude 訂閱額度。這個 token 綁在一個人的訂閱上，共用或團隊 repo 請改用 Claude Console 的 API key，存成 `ANTHROPIC_API_KEY`（可重用 workflow 會用存在的那一個）。
@@ -112,7 +112,7 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 3. **Label**：`gh label create ai-fix --color 7057ff --description "Let the AI try this"`。
 4. **dstack 讀取金鑰（dstack 是私有 repo 時才需要）**：執行時內建的 `GITHUB_TOKEN` 讀不到別的私有 repo。做一把只能存取 `dingcheng1204/dstack`、權限只有 **Contents: Read-only** 的 fine-grained token，存成 repo secret `DSTACK_READ_TOKEN`。
 5. **套件管理器**：可重用 workflow 用 npm（`npm ci`、`npm run test:e2e`）。
-6. **dstack 版本**：`@` 後面的 tag（`@v0.4.1`）決定一切：workflow、playbook、hooks。想升級就改它；`/dx:doctor` 會告訴你有沒有新版。
+6. **dstack 版本**：`@` 後面的 tag（`@v0.4.2`）決定一切：workflow、playbook、hooks。想升級就改它；`/dx:doctor` 會告訴你有沒有新版。
 7. **專案提示**：怎麼啟動網站、測試掛鉤寫在 `AGENTS.md`（「For the AI's browser walk」那段）；`project-hints` 只放 AGENTS.md 沒寫、但 AI 需要知道的事。
 
 最後在專案裡跑 `/dx:doctor`：它會逐項檢查上面的設定（secret 只看名字），缺什麼就印出補法。金鑰不要貼進聊天；用 `gh secret set <名稱>` 設定，輸入時不會顯示。
