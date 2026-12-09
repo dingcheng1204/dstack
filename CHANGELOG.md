@@ -4,7 +4,7 @@
 
 First real run (Isometric Arena #31 -> PR #33) showed what to fix:
 
-- The `issue` playbook opens a **draft PR** itself (`gh pr create --draft`, the only form allowedTools permits) instead of handing over a link; it checks for an existing PR first. Marking ready and merging stay human.
+- The `issue` playbook opens the PR itself (`gh pr create`) instead of handing over a link; it checks for an existing PR first. It cannot merge, approve or enable auto-merge (`gh pr merge` is not in allowedTools); merging stays human.
 - **Conflict check** in the gate: list existing bindings, controls, routes, data shapes and rules the change touches; keep them working or ask, never silently override.
 - **Review is mandatory**: the `reviewer` subagent's VERDICT goes in the reply and the PR body; without it the outcome is "parked". `Task`/`Agent` are now in allowedTools so the subagent can run.
 - `ai-issue.yml`: a "Check setup" step fails fast with a readable message when the Claude token is missing; dstack is checked out at a pinned tag (`v0.2.0`) and with `DSTACK_READ_TOKEN` when dstack is private (the default GITHUB_TOKEN cannot read another private repo).

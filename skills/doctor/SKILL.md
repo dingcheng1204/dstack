@@ -1,6 +1,6 @@
 ---
 name: doctor
-description: "Check that a project is set up for dstack's issue -> AI draft PR flow, from the developer's machine: workflow file and the dstack version it pins, workflow on the default branch, ai-fix label, Claude and DSTACK_READ_TOKEN secrets (by name only), and whether the last AI run failed. Prints the exact fix for each gap. Use for /doctor, 'dstack doctor', '檢查 dstack 設定', 'why did ai-fix not run', or after init-project."
+description: "Check that a project is set up for dstack's issue -> AI PR flow, from the developer's machine: workflow file and the dstack version it pins, workflow on the default branch, ai-fix label, Claude and DSTACK_READ_TOKEN secrets (by name only), and whether the last AI run failed. Prints the exact fix for each gap. Use for /doctor, 'dstack doctor', '檢查 dstack 設定', 'why did ai-fix not run', or after init-project."
 disable-model-invocation: true
 ---
 

@@ -2,7 +2,7 @@
 
 **English** · [繁體中文](#繁體中文)
 
-Anyone on the team (a user, QA, a PM) files a GitHub issue. When a person with write access adds the `ai-fix` label, Claude Code runs in GitHub Actions, follows dstack's `issue` playbook (gate, conflict check, failing test first, mandatory review), pushes an `ai/` branch and opens a **draft PR** that closes the issue. You review the evidence, mark it ready and merge. This is level L3 of the trust curve in [design.md](design.md).
+Anyone on the team (a user, QA, a PM) files a GitHub issue. When a person with write access adds the `ai-fix` label, Claude Code runs in GitHub Actions, follows dstack's `issue` playbook (gate, conflict check, failing test first, mandatory review), pushes an `ai/` branch and opens a **PR** that closes the issue. You review the evidence, check the preview and merge. This is level L3 of the trust curve in [design.md](design.md).
 
 ```mermaid
 flowchart LR
@@ -10,8 +10,8 @@ flowchart LR
     L --> A["GitHub Actions<br/>claude-code-action"]
     A --> P["issue playbook<br/>gate -> bug-fix / feature"]
     P -- not ready --> Q[Questions on the issue]
-    P --> D["Draft PR<br/>evidence + reviewer verdict"]
-    D --> H{"You check the preview,<br/>mark ready, merge"}
+    P --> D["PR<br/>evidence + reviewer verdict"]
+    D --> H{"You check the preview<br/>and merge"}
     H -- "@claude change X" --> A
 ```
 
@@ -40,7 +40,7 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 
 - Filers use the issue forms. A good ticket has reproducible steps or checkable acceptance criteria; the playbook refuses to guess without them and asks up to three questions instead.
 - Triage: you (or anyone with write access) add `ai-fix` to the issues worth trying.
-- The run updates one tracking comment on the issue with progress and the outcome: draft PR opened, questions, could not reproduce, or parked. It also lists what existing behavior the change touches (conflict check) and the reviewer's verdict.
+- The run updates one tracking comment on the issue with progress and the outcome: PR opened, questions, could not reproduce, or parked. It also lists what existing behavior the change touches (conflict check) and the reviewer's verdict.
 - To steer, comment `@claude <what to change>` on the issue or the PR.
 - Before merging: open the Vercel preview and walk the "verify on the preview" list from the PR, and run `/dx:cross-review` locally if you want the Codex review (the CI run only has a same-family review).
 
@@ -49,8 +49,8 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 - **Who can trigger:** only users with write access. Outsiders can open issues but cannot add the label, so they cannot spend your allowance.
 - **Prompt injection:** the playbook treats issue text as data. Off-limits even if a ticket asks: workflows, env files, secrets, unjustified dependencies, anything on ding-mode's stop-and-ask list.
 - **No production access:** the job gets no Supabase or Vercel secrets. Migrations are written as files, never applied.
-- **Limited shell:** only the commands in `--allowedTools` run (tests, lint, typecheck, read-only git, `gh issue view`, `gh pr view`/`list`, and `gh pr create --draft`). dstack's hooks also load via `--plugin-dir`.
-- **Drafts only, never merges:** the action pushes only its own `ai/` branch; the only PR command allowed is `gh pr create --draft`. Turn on branch protection for `main` where your plan allows it.
+- **Limited shell:** only the commands in `--allowedTools` run (tests, lint, typecheck, read-only git, `gh issue view`, `gh pr view`/`list`, and `gh pr create`). dstack's hooks also load via `--plugin-dir`.
+- **Opens PRs, never merges:** the action pushes only its own `ai/` branch; the only PR command allowed is `gh pr create` (no merge, approve or auto-merge). Turn on branch protection for `main` where your plan allows it.
 
 ## Cost
 
@@ -61,7 +61,7 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 
 # 繁體中文
 
-團隊裡任何人（使用者、QA、PM）都可以開 GitHub issue。有 write 權限的人加上 `ai-fix` label 後，Claude Code 會在 GitHub Actions 裡照 dstack 的 `issue` playbook 做（先把關、檢查和現有行為的衝突、先寫失敗的測試、必做審查），推一個 `ai/` branch，並開一張會關閉這張 issue 的**草稿 PR**。你看證據、標成 ready、決定是否合併。這就是 [design.md](design.md) 信任曲線的 L3。
+團隊裡任何人（使用者、QA、PM）都可以開 GitHub issue。有 write 權限的人加上 `ai-fix` label 後，Claude Code 會在 GitHub Actions 裡照 dstack 的 `issue` playbook 做（先把關、檢查和現有行為的衝突、先寫失敗的測試、必做審查），推一個 `ai/` branch，並開一張會關閉這張 issue 的 **PR**。你看證據、到 preview 確認，再決定是否合併。這就是 [design.md](design.md) 信任曲線的 L3。
 
 ## `init-project` 會加的檔案
 
@@ -88,7 +88,7 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 
 - 開單的人用 issue 表單。好的單要有可重現的步驟或可檢查的驗收條件；缺了的話 playbook 不會亂猜，而是在 issue 上問最多三個問題。
 - 分派：你（或任何有 write 權限的人）把值得讓 AI 試的 issue 加上 `ai-fix`。
-- 執行過程會更新 issue 上同一則追蹤留言，最後寫明結果：已開草稿 PR、有問題要問、無法重現，或擱置。留言也會列出這次改動碰到哪些現有行為（衝突檢查），以及審查的結論。
+- 執行過程會更新 issue 上同一則追蹤留言，最後寫明結果：已開 PR、有問題要問、無法重現，或擱置。留言也會列出這次改動碰到哪些現有行為（衝突檢查），以及審查的結論。
 - 想調整方向，就在 issue 或 PR 留言 `@claude <要改什麼>`。
 - 合併前：打開 Vercel preview，照 PR 裡的「在 preview 上驗證」清單走一遍；想要 Codex 審查就在本機跑 `/dx:cross-review`（CI 裡只有同家族模型的審查）。
 
@@ -97,8 +97,8 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 - **誰能觸發**：只有有 write 權限的人。外部人士可以開 issue，但不能加 label，所以花不到你的額度。
 - **Prompt injection**：playbook 把 issue 內容當資料看。就算單子要求，也不碰 workflow、env 檔、secret、沒有理由的新依賴，以及 ding-mode 停下來問人清單上的任何事。
 - **碰不到正式環境**：這個 job 沒有 Supabase 或 Vercel 的 secret。Migration 只寫成檔案，不會套用。
-- **Shell 受限**：只能跑 `--allowedTools` 列出的指令（測試、lint、型別檢查、唯讀 git、`gh issue view`、`gh pr view`/`list`，以及 `gh pr create --draft`）。dstack 的 hooks 也透過 `--plugin-dir` 載入。
-- **只開草稿、不合併**：action 只能推自己的 `ai/` branch，唯一允許的 PR 指令是 `gh pr create --draft`。方案允許的話，也對 `main` 開 branch protection。
+- **Shell 受限**：只能跑 `--allowedTools` 列出的指令（測試、lint、型別檢查、唯讀 git、`gh issue view`、`gh pr view`/`list`，以及 `gh pr create`）。dstack 的 hooks 也透過 `--plugin-dir` 載入。
+- **會開 PR、不會合併**：action 只能推自己的 `ai/` branch，唯一允許的 PR 指令是 `gh pr create`（不能合併、核准或開 auto-merge）。方案允許的話，也對 `main` 開 branch protection。
 
 ## 費用
 
