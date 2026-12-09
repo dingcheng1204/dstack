@@ -27,7 +27,7 @@ jobs:
       # Ignored: job.workflow_* and restrict_untrusted_prs are newer than actionlint's schema.
       - name: Workflow lint (actionlint)
         run: |
-          pip install actionlint-py==1.7.12
+          pip install actionlint-py==1.7.12.25
           actionlint -ignore 'property "workflow_(repository|sha)" is not defined' \
             -ignore 'input "restrict_untrusted_prs" is not defined' \
             .github/workflows/*.yml skills/init-project/assets/ai-issue.yml
