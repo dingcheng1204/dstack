@@ -27,6 +27,7 @@ Do not start the task. Find out what the user is trying to do, answer that part,
 | Milestone with outside setup | milestone | `/dx:milestone m3-<slug>` | `$milestone` |
 | Supabase / Vercel rules | stack-supabase, stack-vercel | load automatically when relevant | same |
 | Set up a project | init-project | `/dx:init-project` | `$init-project` |
+| Check the setup / why ai-fix failed | doctor | `/dx:doctor` | `$doctor` |
 | Better prompt | sharpen | `/dx:sharpen <request>` | `$sharpen` |
 
 Domain sets (separate `dinxnai` plugin): `ecpay-prerequisites` -> `ecpay-integration` -> `ecpay-checklist` (-> `ecpay-go-live`), `domain-prerequisites` -> `domain-setup` -> `domain-checklist`.
