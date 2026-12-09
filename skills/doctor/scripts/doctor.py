@@ -95,6 +95,9 @@ def check(root: Path, sh: Runner = run) -> Report:
         if "Bash(gh pr create" not in text:
             r.warn("the workflow cannot open PRs (template older than 0.2.0)",
                    "add Bash(gh pr list:*) and Bash(gh pr create:*) to --allowedTools, or recopy the template")
+        if "verify-pr.md" not in text:
+            r.warn("no independent verify job after the AI's PR (template older than 0.3.2)",
+                   "recopy init-project's ai-issue.yml: the `verify` job reviews, browser-checks and labels needs-human-check")
         if "mcp__playwright" not in text:
             r.warn("the AI has no browser in its runs (template older than 0.3.0)",
                    "recopy init-project's ai-issue.yml: Playwright install, MCP config, mcp__playwright in allowedTools, screenshot upload")

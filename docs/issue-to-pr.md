@@ -10,10 +10,23 @@ flowchart LR
     L --> A["GitHub Actions<br/>claude-code-action"]
     A --> P["issue playbook<br/>gate -> bug-fix / feature"]
     P -- not ready --> Q[Questions on the issue]
-    P --> D["PR<br/>evidence + reviewer verdict"]
-    D --> H{"You check the preview<br/>and merge"}
+    P --> D["PR<br/>evidence"]
+    D --> V["verify job<br/>browser tests + read-only reviewer<br/>+ browser walk with screenshots"]
+    V --> G{"gate"}
+    G -- all clear --> H{"You check the preview<br/>and merge"}
+    G -- "needs-human-check<br/>(says why)" --> H
     H -- "@claude change X" --> A
 ```
+
+## The verify job (0.3.2)
+
+The agent that wrote a change is not trusted to check it. After the author's run, the workflow's `verify` job:
+
+1. runs the repo's browser tests itself (`npm run test:e2e`);
+2. starts a separate, read-only Claude on the `verify-pr` playbook: independent review, "does it do what the issue asked", a browser walk of the PR's "verify on the preview" list with one screenshot per journey, then one PR comment starting `## AI verify` with `VERDICT: approve | changes-requested`;
+3. runs a plain-shell gate that labels the PR **`needs-human-check`** and comments why when the tests failed, no verdict was posted, the verdict asks for changes, or files under `UI_PATHS` changed without a screenshot.
+
+Screenshots are in the run's `ai-browser-verify` artifact. A PR without the label still needs your eyes on the preview; the label means "look harder, here is why".
 
 ## What `init-project` adds
 
@@ -32,7 +45,7 @@ Already set up the project? Run `/dx:init-project` again; it only adds what is m
 3. **Label.** `gh label create ai-fix --color 7057ff --description "Let the AI try this"`.
 4. **dstack read token (only while dstack is private).** A run's own `GITHUB_TOKEN` cannot read another private repo. Create a fine-grained token with access to `dingcheng1204/dstack` only and **Contents: Read-only**, and save it as the repo secret `DSTACK_READ_TOKEN`.
 5. **Package manager.** The workflow uses npm; adapt it like `ci.yml` for bun or pnpm.
-6. **dstack version.** The workflow checks out a pinned dstack tag (`ref: v0.3.1`). Bump it when you want newer playbooks; `/dx:doctor` tells you when one exists.
+6. **dstack version.** The workflow checks out a pinned dstack tag (`ref: v0.3.2`). Bump it when you want newer playbooks; `/dx:doctor` tells you when one exists.
 
 Then run `/dx:doctor` in the project: it checks each item above (secrets by name only) and prints the fix for anything missing. Never paste a token into a chat; set secrets with `gh secret set <NAME>`, which reads it without echoing.
 
@@ -65,6 +78,16 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 
 團隊裡任何人（使用者、QA、PM）都可以開 GitHub issue。有 write 權限的人加上 `ai-fix` label 後，Claude Code 會在 GitHub Actions 裡照 dstack 的 `issue` playbook 做（先把關、檢查和現有行為的衝突、先寫失敗的測試、看得到的改動要用瀏覽器檢查、必做審查），推一個 `ai/` branch，並開一張會關閉這張 issue 的 **PR**。你看證據、到 preview 確認，再決定是否合併。這就是 [design.md](design.md) 信任曲線的 L3。
 
+## 驗證 job（0.3.2）
+
+寫程式的 AI 不負責驗收自己的改動。它做完之後，workflow 的 `verify` job 會：
+
+1. 自己跑專案的瀏覽器測試（`npm run test:e2e`）；
+2. 另外啟動一個唯讀的 Claude，照 `verify-pr` playbook 做：獨立審查、確認有沒有做到 issue 要的事、照 PR 的「在 preview 上驗證」清單實際操作頁面並每項截圖，最後在 PR 留一則 `## AI verify` 開頭、含 `VERDICT: approve | changes-requested` 的留言；
+3. 用純 shell 的關卡檢查：測試失敗、沒有 VERDICT、VERDICT 要求修改，或 `UI_PATHS` 底下的檔案有改卻沒截圖，就在 PR 貼上 **`needs-human-check`** 並留言說明原因。
+
+截圖在該次執行的 `ai-browser-verify` artifact。沒被貼標籤的 PR 還是要你到 preview 看過；有標籤代表「要看仔細一點，原因在這」。
+
 ## `init-project` 會加的檔案
 
 | 檔案 | 用途 |
@@ -82,7 +105,7 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 3. **Label**：`gh label create ai-fix --color 7057ff --description "Let the AI try this"`。
 4. **dstack 讀取金鑰（dstack 是私有 repo 時才需要）**：執行時內建的 `GITHUB_TOKEN` 讀不到別的私有 repo。做一把只能存取 `dingcheng1204/dstack`、權限只有 **Contents: Read-only** 的 fine-grained token，存成 repo secret `DSTACK_READ_TOKEN`。
 5. **套件管理器**：workflow 用 npm；bun 或 pnpm 請照 `ci.yml` 的方式改。
-6. **dstack 版本**：workflow 固定 checkout 某個 dstack tag（`ref: v0.3.1`）。想用新版 playbook 時再改；`/dx:doctor` 會告訴你有沒有新版。
+6. **dstack 版本**：workflow 固定 checkout 某個 dstack tag（`ref: v0.3.2`）。想用新版 playbook 時再改；`/dx:doctor` 會告訴你有沒有新版。
 
 最後在專案裡跑 `/dx:doctor`：它會逐項檢查上面的設定（secret 只看名字），缺什麼就印出補法。金鑰不要貼進聊天；用 `gh secret set <名稱>` 設定，輸入時不會顯示。
 
