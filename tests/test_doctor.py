@@ -23,7 +23,7 @@ def fake(**over):
         "git -C": "https://github.com/me/app.git",
         "gh api repos/me/app": {"full_name": "me/app", "default_branch": "main"},
         "gh api repos/me/app/contents": {"path": ".github/workflows/ai-issue.yml"},
-        "gh api repos/dingcheng1204/dstack/tags": ["v0.1.0", "v0.2.0", "v0.3.0", "v0.3.1", "v0.3.2"],
+        "gh api repos/dingcheng1204/dstack/tags": ["v0.1.0", "v0.2.0", "v0.3.0", "v0.3.1", "v0.3.2", "v0.3.3", "v0.4.0"],
         "gh api repos/dingcheng1204/dstack": {"private": True},
         "gh api repos/me/app/labels": ["ai-fix", "bug"],
         "gh api repos/me/app/actions/secrets": ["CLAUDE_CODE_OAUTH_TOKEN", "DSTACK_READ_TOKEN"],
@@ -57,7 +57,7 @@ class Doctor(unittest.TestCase):
         r = doctor.check(self.project(), fake())
         self.assertEqual(r.failed, 0, "\n".join(r.lines))
         self.assertEqual(r.warned, 0, "\n".join(r.lines))
-        self.assertTrue(any("pins dstack v0.3.2" in l for l in r.lines))
+        self.assertTrue(any("reusable workflow v0.4.0" in l for l in r.lines))
 
     def test_missing_pieces_each_get_a_fix(self):
         r = doctor.check(self.project(None), fake(**{
@@ -72,18 +72,29 @@ class Doctor(unittest.TestCase):
             self.assertIn(needle, text)
         self.assertEqual(r.failed, 6)
 
-    def test_old_template_and_newer_release_are_warnings(self):
-        old = TEMPLATE.replace("ref: v0.3.2", "ref: main").replace("Bash(gh pr create:*)", "Bash(gh pr view:*)").replace("mcp__playwright", "x").replace("verify-pr.md", "x").replace(
-            "DSTACK_READ_TOKEN", "X")
-        r = doctor.check(self.project(old), fake(**{"gh api repos/dingcheng1204/dstack/tags": ["v0.3.2", "v0.10.0"]}))
+    def test_old_copied_workflow_gets_upgrade_warnings(self):
+        old = """jobs:
+  claude:
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: dingcheng1204/dstack
+          ref: main
+          path: .dstack-plugin
+"""
+        r = doctor.check(self.project(old), fake())
         self.assertEqual(r.failed, 0, "\n".join(r.lines))
         text = "\n".join(r.lines)
-        self.assertIn("follows dstack@main", text)
-        self.assertIn("cannot open PRs", text)
-        self.assertIn("has no browser", text)
-        self.assertIn("no independent verify job", text)
-        self.assertIn("has no `token:`", text)
-        r = doctor.check(self.project(TEMPLATE), fake(**{"gh api repos/dingcheng1204/dstack/tags": ["v0.3.2", "v0.10.0"]}))
+        for needle in ["follows dstack@main", "full copy of dstack's", "cannot open PRs", "no independent verify job",
+                       "has no browser", "has no `token:`"]:
+            self.assertIn(needle, text)
+
+    def test_reusable_caller_needs_inherited_secrets_and_a_current_tag(self):
+        r = doctor.check(self.project(TEMPLATE.replace("secrets: inherit", "")), fake())
+        self.assertIn("gets no secrets", "\n".join(r.lines))
+        newer = fake(**{"gh api repos/dingcheng1204/dstack/tags": ["v0.4.0", "v0.10.0"]})
+        r = doctor.check(self.project(), newer)
+        self.assertEqual(r.failed, 0, "\n".join(r.lines))
         self.assertIn("dstack v0.10.0 is out", "\n".join(r.lines))
 
     def test_public_dstack_does_not_need_the_read_token_and_unlistable_secrets_warn(self):

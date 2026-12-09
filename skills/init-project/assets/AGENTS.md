@@ -35,6 +35,12 @@ Read this file before any work. Claude Code reads it through `CLAUDE.md`; Codex 
 - "Done" requires: `<npm run check>` passes and the change was observed with `verify-app` (screenshots and console under `.dstack/evidence/`).
 - Running low on usage: `handoff`, then continue in the other tool.
 
+## For the AI's browser walk (dstack issue / verify runs)
+
+- Serve the app: `<npm run build && npm run preview -- --port 4173>` (in the background), open `<http://localhost:4173/>`.
+- Test hook: `<window.__app.state()>` (read-only) reports `<what>`; e2e specs: `<npx playwright test e2e/<name>.spec.ts>`.
+- Slow or animated pages: `<?quality=test, ?timescale=0.1>`.
+
 ## Ask the human before
 
 - production deploys, `vercel --prod`, promoting deployments
