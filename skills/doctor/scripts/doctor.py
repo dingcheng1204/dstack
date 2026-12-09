@@ -95,6 +95,9 @@ def check(root: Path, sh: Runner = run) -> Report:
         if "Bash(gh pr create" not in text:
             r.warn("the workflow cannot open PRs (template older than 0.2.0)",
                    "add Bash(gh pr list:*) and Bash(gh pr create:*) to --allowedTools, or recopy the template")
+        if "mcp__playwright" not in text:
+            r.warn("the AI has no browser in its runs (template older than 0.3.0)",
+                   "recopy init-project's ai-issue.yml: Playwright install, MCP config, mcp__playwright in allowedTools, screenshot upload")
         if "DSTACK_READ_TOKEN" not in text:
             r.warn("the dstack checkout has no `token:`; it fails while dstack is private",
                    "add `token: ${{ secrets.DSTACK_READ_TOKEN || github.token }}` to that step")
