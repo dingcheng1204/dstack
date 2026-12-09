@@ -39,7 +39,7 @@ Read this file before any work. Claude Code reads it through `CLAUDE.md`; Codex 
 
 - Serve the app: `<npm run build && npm run preview -- --port 4173>` (in the background), open `<http://localhost:4173/>`.
 - Test hook: `<window.__app.state()>` (read-only) reports `<what>`; e2e specs: `<npx playwright test e2e/<name>.spec.ts>`.
-- Slow or animated pages: `<?quality=test, ?timescale=0.1>`.
+- Slow or animated pages: `<?quality=test>`; slow motion for screenshots of short effects: `<?timescale=0.1>` (the verifier must see a change in a screenshot before it approves).
 
 ## Ask the human before
 
