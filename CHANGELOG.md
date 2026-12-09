@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.2 (2026-12-09)
+
+Third real run (Isometric Arena #41 -> PR #42): the author agent (Sonnet, 25 of 80 turns) again skipped the review and the browser walk, this time saying so honestly. Rules in a playbook can't make an agent do work; the workflow now does it.
+
+- **`verify` job** in `ai-issue.yml`, after the author's run, on the PR it opened (or the PR an `@claude` comment was on):
+  - runs the repo's browser tests itself (`npm run test:e2e`), so the result is certain;
+  - starts a separate, **read-only** Claude (Edit/Write disallowed) on the new **`verify-pr` playbook**: independent review with the `reviewer` subagent, does the change match the issue, browser walk of the PR's "verify on the preview" list with the Playwright MCP tools and one screenshot per journey, then exactly one PR comment `## AI verify` with `VERDICT: approve | changes-requested`;
+  - a plain-shell **gate** labels the PR `needs-human-check` (and says why) when the tests failed, no verdict was posted during this run, the verdict is changes-requested, or files under `UI_PATHS` changed with no screenshot. It removes the label when all is clear.
+  - screenshots: run artifact `ai-browser-verify`.
+- `issue` playbook: with a verify job the author no longer has to review or walk the page; it must write a precise "verify on the preview" list (the verifier walks exactly that) and run its specs in the foreground.
+- `BASH_DEFAULT_TIMEOUT_MS` 10 min / `BASH_MAX_TIMEOUT_MS` 20 min in both jobs, so browser tests aren't sent to the background and forgotten.
+- A commented hint for running the author on Opus (`--model claude-opus-5-5`).
+- `doctor` warns when the workflow has no verify job. Template pins `v0.3.2`.
+
 ## 0.3.1 (2026-12-09)
 
 Second real run (Isometric Arena #37 -> PR #38) skipped two steps; the playbook now makes them hard to skip:

@@ -166,7 +166,7 @@ Full descriptions and examples are in [docs/usage.md](docs/usage.md).
 - `dx:scout`: Haiku, read-only. Finds files and writes summaries so the main conversation stays small.
 - `dx:reviewer`: read-only fallback reviewer for when Codex is unavailable. Its results are labeled "same-family review".
 
-**ding-mode's seven playbooks**: `investigation` (read-only questions), `bug-fix` (reproduce first), `feature` (shape first), `refactor` (pin behavior first), `milestone` (milestones with outside setup), `overnight` (runs while you're away, keeps a decision log, never merges), `issue` (runs in GitHub Actions when a teammate's issue gets the `ai-fix` label, ends in a reviewed PR; see [docs/issue-to-pr.md](docs/issue-to-pr.md)).
+**ding-mode's eight playbooks**: `investigation` (read-only questions), `bug-fix` (reproduce first), `feature` (shape first), `refactor` (pin behavior first), `milestone` (milestones with outside setup), `overnight` (runs while you're away, keeps a decision log, never merges), `issue` (runs in GitHub Actions when a teammate's issue gets the `ai-fix` label, ends in a PR), `verify-pr` (a separate read-only run that reviews and browser-checks that PR and comments a VERDICT; see [docs/issue-to-pr.md](docs/issue-to-pr.md)).
 
 ---
 
@@ -508,7 +508,7 @@ git clone https://github.com/dingcheng1204/dinxnai-skills ~/code/dinxnai-skills 
 - `dx:scout`：Haiku，唯讀，負責找檔案與寫摘要，省主對話的用量。
 - `dx:reviewer`：Codex 不能用時的備用審查者，唯讀，結果會標成「同家族審查」。
 
-**ding-mode 的 7 本 playbook**：`investigation`（唯讀問答）、`bug-fix`（先重現）、`feature`（先定形狀）、`refactor`（先鎖住行為）、`milestone`（有外部設定的里程碑）、`overnight`（你不在時跑，有決策紀錄，不合併）、`issue`（隊友的 issue 被加上 `ai-fix` label 時在 GitHub Actions 裡跑，結果是審查過的 PR；見 [docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)）。
+**ding-mode 的 8 本 playbook**：`investigation`（唯讀問答）、`bug-fix`（先重現）、`feature`（先定形狀）、`refactor`（先鎖住行為）、`milestone`（有外部設定的里程碑）、`overnight`（你不在時跑，有決策紀錄，不合併）、`issue`（隊友的 issue 被加上 `ai-fix` label 時在 GitHub Actions 裡跑，結果是一張 PR）、`verify-pr`（另一個唯讀的執行，審查並用瀏覽器檢查那張 PR，留言給出 VERDICT；見 [docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)）。
 
 ---
 

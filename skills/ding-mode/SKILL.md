@@ -25,7 +25,8 @@ Other dstack skills are named in **bold**. To run one, read `../<name>/SKILL.md`
 | `refactor` | Structure changes, behavior must not. |
 | `milestone` | A product milestone with outside setup (keys, accounts, DNS, payments). Runs prerequisites -> build -> checklist. |
 | `overnight` | The human is away. Long run with a decision log. Never merges. |
-| `issue` | Started by GitHub Actions from an issue labeled `ai-fix` or an `@claude` comment. Unattended; checks for conflicts with existing behavior, requires a reviewer verdict, ends in an open PR, or questions on the issue. |
+| `issue` | Started by GitHub Actions from an issue labeled `ai-fix` or an `@claude` comment. Unattended; checks for conflicts with existing behavior, ends in an open PR (or questions on the issue). |
+| `verify-pr` | Started by GitHub Actions after an `issue` run opened a PR. Read-only: independent review, browser tests, a browser walk with screenshots, one PR comment with a VERDICT. |
 
 Shipping is the last step of every code playbook: run **ship**.
 
