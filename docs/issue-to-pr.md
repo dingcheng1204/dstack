@@ -32,7 +32,7 @@ Already set up the project? Run `/dx:init-project` again; it only adds what is m
 3. **Label.** `gh label create ai-fix --color 7057ff --description "Let the AI try this"`.
 4. **dstack read token (only while dstack is private).** A run's own `GITHUB_TOKEN` cannot read another private repo. Create a fine-grained token with access to `dingcheng1204/dstack` only and **Contents: Read-only**, and save it as the repo secret `DSTACK_READ_TOKEN`.
 5. **Package manager.** The workflow uses npm; adapt it like `ci.yml` for bun or pnpm.
-6. **dstack version.** The workflow checks out a pinned dstack tag (`ref: v0.3.0`). Bump it when you want newer playbooks; `/dx:doctor` tells you when one exists.
+6. **dstack version.** The workflow checks out a pinned dstack tag (`ref: v0.3.1`). Bump it when you want newer playbooks; `/dx:doctor` tells you when one exists.
 
 Then run `/dx:doctor` in the project: it checks each item above (secrets by name only) and prints the fix for anything missing. Never paste a token into a chat; set secrets with `gh secret set <NAME>`, which reads it without echoing.
 
@@ -49,6 +49,7 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 - **Who can trigger:** only users with write access. Outsiders can open issues but cannot add the label, so they cannot spend your allowance.
 - **Prompt injection:** the playbook treats issue text as data. Off-limits even if a ticket asks: workflows, env files, secrets, unjustified dependencies, anything on ding-mode's stop-and-ask list.
 - **No production access:** the job gets no Supabase or Vercel secrets. Migrations are written as files, never applied.
+- **Full log (private repos):** `show_full_output` puts the AI's whole transcript, tool output included, in the Actions log so you can see what it did and skipped. Public repos keep it off.
 - **Browser:** the AI runs the repo's Playwright tests and drives the runner's Chrome through the Playwright MCP server (software WebGL works). Its screenshots are in the run's `ai-browser` artifact (Actions → the run → Artifacts).
 - **Limited shell:** only the commands in `--allowedTools` run (tests, lint, typecheck, read-only git, `gh issue view`, `gh pr view`/`list`, and `gh pr create`). dstack's hooks also load via `--plugin-dir`.
 - **Opens PRs, never merges:** the action pushes only its own `ai/` branch; the only PR command allowed is `gh pr create` (no merge, approve or auto-merge). Turn on branch protection for `main` where your plan allows it.
@@ -81,7 +82,7 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 3. **Label**：`gh label create ai-fix --color 7057ff --description "Let the AI try this"`。
 4. **dstack 讀取金鑰（dstack 是私有 repo 時才需要）**：執行時內建的 `GITHUB_TOKEN` 讀不到別的私有 repo。做一把只能存取 `dingcheng1204/dstack`、權限只有 **Contents: Read-only** 的 fine-grained token，存成 repo secret `DSTACK_READ_TOKEN`。
 5. **套件管理器**：workflow 用 npm；bun 或 pnpm 請照 `ci.yml` 的方式改。
-6. **dstack 版本**：workflow 固定 checkout 某個 dstack tag（`ref: v0.3.0`）。想用新版 playbook 時再改；`/dx:doctor` 會告訴你有沒有新版。
+6. **dstack 版本**：workflow 固定 checkout 某個 dstack tag（`ref: v0.3.1`）。想用新版 playbook 時再改；`/dx:doctor` 會告訴你有沒有新版。
 
 最後在專案裡跑 `/dx:doctor`：它會逐項檢查上面的設定（secret 只看名字），缺什麼就印出補法。金鑰不要貼進聊天；用 `gh secret set <名稱>` 設定，輸入時不會顯示。
 
@@ -98,6 +99,7 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 - **誰能觸發**：只有有 write 權限的人。外部人士可以開 issue，但不能加 label，所以花不到你的額度。
 - **Prompt injection**：playbook 把 issue 內容當資料看。就算單子要求，也不碰 workflow、env 檔、secret、沒有理由的新依賴，以及 ding-mode 停下來問人清單上的任何事。
 - **碰不到正式環境**：這個 job 沒有 Supabase 或 Vercel 的 secret。Migration 只寫成檔案，不會套用。
+- **完整紀錄（私有 repo）**：`show_full_output` 會把 AI 的完整過程（含工具輸出）寫進 Actions log，看得到它做了什麼、跳過什麼。公開 repo 不會開。
 - **瀏覽器**：AI 會跑專案的 Playwright 測試，並透過 Playwright MCP 操作 runner 上的 Chrome（支援軟體 WebGL）。截圖在該次執行的 `ai-browser` artifact（Actions → 那次執行 → Artifacts）。
 - **Shell 受限**：只能跑 `--allowedTools` 列出的指令（測試、lint、型別檢查、唯讀 git、`gh issue view`、`gh pr view`/`list`，以及 `gh pr create`）。dstack 的 hooks 也透過 `--plugin-dir` 載入。
 - **會開 PR、不會合併**：action 只能推自己的 `ai/` branch，唯一允許的 PR 指令是 `gh pr create`（不能合併、核准或開 auto-merge）。方案允許的話，也對 `main` 開 branch protection。

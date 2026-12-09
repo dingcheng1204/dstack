@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.1 (2026-12-09)
+
+Second real run (Isometric Arena #37 -> PR #38) skipped two steps; the playbook now makes them hard to skip:
+
+- **Browser check is required** for visible changes: the playbook names the exact ToolSearch query that loads the (deferred) `playwright` MCP tools, says e2e specs alone don't count, and how to catch short effects. Not done -> the outcome line says `browser: not verified`.
+- **Review loop until approve** (max 3 rounds; only the last VERDICT counts). Still changes-requested -> the outcome line says so and lists the findings.
+- **Self-check** before the reply; the outcome line names any missing check.
+- `ai-issue.yml`: `show_full_output` on for private repos, so a skipped step can be traced in the Actions log. Pins `v0.3.1`.
+
 ## 0.3.0 (2026-12-09)
 
 - **The AI gets a browser in issue runs.** `ai-issue.yml` installs Playwright's Chromium when the repo has a Playwright config, and starts the Playwright MCP server (`@playwright/mcp`) on the runner's Google Chrome with software WebGL. `mcp__playwright` and `npx playwright test` are allowed; screenshots are uploaded as the run's `ai-browser` artifact.
