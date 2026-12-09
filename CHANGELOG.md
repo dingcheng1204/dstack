@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3 (2026-12-09)
+
+- `ai-issue.yml`: `@claude` follow-ups on PRs the AI opened could not run tests: claude-code-action's `restrict_untrusted_prs` treats PRs whose author lacks write access as untrusted, and that author is `claude[bot]`. The restriction is now off only for `claude[bot]` PRs, in both jobs; every other PR author keeps it. Template pins `v0.3.3`.
+
 ## 0.3.2 (2026-12-09)
 
 Third real run (Isometric Arena #41 -> PR #42): the author agent (Sonnet, 25 of 80 turns) again skipped the review and the browser walk, this time saying so honestly. Rules in a playbook can't make an agent do work; the workflow now does it.

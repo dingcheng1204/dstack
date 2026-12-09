@@ -45,7 +45,7 @@ Already set up the project? Run `/dx:init-project` again; it only adds what is m
 3. **Label.** `gh label create ai-fix --color 7057ff --description "Let the AI try this"`.
 4. **dstack read token (only while dstack is private).** A run's own `GITHUB_TOKEN` cannot read another private repo. Create a fine-grained token with access to `dingcheng1204/dstack` only and **Contents: Read-only**, and save it as the repo secret `DSTACK_READ_TOKEN`.
 5. **Package manager.** The workflow uses npm; adapt it like `ci.yml` for bun or pnpm.
-6. **dstack version.** The workflow checks out a pinned dstack tag (`ref: v0.3.2`). Bump it when you want newer playbooks; `/dx:doctor` tells you when one exists.
+6. **dstack version.** The workflow checks out a pinned dstack tag (`ref: v0.3.3`). Bump it when you want newer playbooks; `/dx:doctor` tells you when one exists.
 
 Then run `/dx:doctor` in the project: it checks each item above (secrets by name only) and prints the fix for anything missing. Never paste a token into a chat; set secrets with `gh secret set <NAME>`, which reads it without echoing.
 
@@ -105,7 +105,7 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 3. **Label**：`gh label create ai-fix --color 7057ff --description "Let the AI try this"`。
 4. **dstack 讀取金鑰（dstack 是私有 repo 時才需要）**：執行時內建的 `GITHUB_TOKEN` 讀不到別的私有 repo。做一把只能存取 `dingcheng1204/dstack`、權限只有 **Contents: Read-only** 的 fine-grained token，存成 repo secret `DSTACK_READ_TOKEN`。
 5. **套件管理器**：workflow 用 npm；bun 或 pnpm 請照 `ci.yml` 的方式改。
-6. **dstack 版本**：workflow 固定 checkout 某個 dstack tag（`ref: v0.3.2`）。想用新版 playbook 時再改；`/dx:doctor` 會告訴你有沒有新版。
+6. **dstack 版本**：workflow 固定 checkout 某個 dstack tag（`ref: v0.3.3`）。想用新版 playbook 時再改；`/dx:doctor` 會告訴你有沒有新版。
 
 最後在專案裡跑 `/dx:doctor`：它會逐項檢查上面的設定（secret 只看名字），缺什麼就印出補法。金鑰不要貼進聊天；用 `gh secret set <名稱>` 設定，輸入時不會顯示。
 
