@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""dstack doctor: check that a project is set up for dstack's issue -> AI draft PR flow.
+"""dstack doctor: check that a project is set up for dstack's issue -> AI PR flow.
 
 Run from the project's root. Uses `git` and an authenticated `gh` (REST API only); standard library only.
 Secrets are checked by NAME ONLY (the secrets list API returns no values); values are never read or printed.
@@ -92,9 +92,9 @@ def check(root: Path, sh: Runner = run) -> Report:
                    "pin `ref:` to a dstack release tag (list them with `gh api repos/dingcheng1204/dstack/tags`)")
         else:
             r.ok(f"{WORKFLOW} pins dstack {ref}")
-        if "gh pr create --draft" not in text:
-            r.warn("the workflow cannot open draft PRs (template older than 0.2.0)",
-                   "add Bash(gh pr list:*) and Bash(gh pr create --draft:*) to --allowedTools, or recopy the template")
+        if "Bash(gh pr create" not in text:
+            r.warn("the workflow cannot open PRs (template older than 0.2.0)",
+                   "add Bash(gh pr list:*) and Bash(gh pr create:*) to --allowedTools, or recopy the template")
         if "DSTACK_READ_TOKEN" not in text:
             r.warn("the dstack checkout has no `token:`; it fails while dstack is private",
                    "add `token: ${{ secrets.DSTACK_READ_TOKEN || github.token }}` to that step")

@@ -73,13 +73,13 @@ class Doctor(unittest.TestCase):
         self.assertEqual(r.failed, 6)
 
     def test_old_template_and_newer_release_are_warnings(self):
-        old = TEMPLATE.replace("ref: v0.2.0", "ref: main").replace("gh pr create --draft", "gh pr view").replace(
+        old = TEMPLATE.replace("ref: v0.2.0", "ref: main").replace("Bash(gh pr create:*)", "Bash(gh pr view:*)").replace(
             "DSTACK_READ_TOKEN", "X")
         r = doctor.check(self.project(old), fake(**{"gh api repos/dingcheng1204/dstack/tags": ["v0.2.0", "v0.10.0"]}))
         self.assertEqual(r.failed, 0, "\n".join(r.lines))
         text = "\n".join(r.lines)
         self.assertIn("follows dstack@main", text)
-        self.assertIn("cannot open draft PRs", text)
+        self.assertIn("cannot open PRs", text)
         self.assertIn("has no `token:`", text)
         r = doctor.check(self.project(TEMPLATE), fake(**{"gh api repos/dingcheng1204/dstack/tags": ["v0.2.0", "v0.10.0"]}))
         self.assertIn("dstack v0.10.0 is out", "\n".join(r.lines))

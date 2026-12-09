@@ -91,4 +91,4 @@ echo "Already existed (merge by hand, see the init-project skill):"
 if [ "${#existing[@]}" -eq 0 ]; then echo "  (nothing)"; else printf '  = %s\n' "${existing[@]}"; fi
 echo
 echo "Next: add a 'check' script to package.json, merge eslint.dstack.js and tsconfig.dstack.json, fill AGENTS.md."
-echo "Issue -> AI draft PR: add the CLAUDE_CODE_OAUTH_TOKEN secret and the ai-fix label (see .github/workflows/ai-issue.yml)."
+echo "Issue -> AI PR: add the CLAUDE_CODE_OAUTH_TOKEN secret and the ai-fix label (see .github/workflows/ai-issue.yml)."

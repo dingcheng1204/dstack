@@ -1,6 +1,6 @@
 ---
 name: init-project
-description: "Set up an existing web repo for dstack: AGENTS.md (with CLAUDE.md importing it), a CI workflow (check + gitleaks), an issue -> AI draft PR workflow with bug and feature issue forms, an ESLint rule set that keeps secrets and model SDKs out of the browser bundle, strict TypeScript flags, .mcp.json for Chrome DevTools / Playwright / Context7, .agents/skills shared with Claude Code, and .gitignore entries. Never overwrites existing files. Use for /init-project, '初始化專案', 'set up dstack in this repo'."
+description: "Set up an existing web repo for dstack: AGENTS.md (with CLAUDE.md importing it), a CI workflow (check + gitleaks), an issue -> AI PR workflow with bug and feature issue forms, an ESLint rule set that keeps secrets and model SDKs out of the browser bundle, strict TypeScript flags, .mcp.json for Chrome DevTools / Playwright / Context7, .agents/skills shared with Claude Code, and .gitignore entries. Never overwrites existing files. Use for /init-project, '初始化專案', 'set up dstack in this repo'."
 disable-model-invocation: true
 ---
 
