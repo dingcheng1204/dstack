@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1 (2026-12-09)
+
+First run of the reusable workflow (Isometric Arena #46 -> PR #47) worked end to end and showed three gaps:
+
+- **Sibling events could cancel the ai-fix run.** An issue opened with three labels fires three events; only one run can wait in a concurrency group, so a sibling could cancel the run that mattered. The caller template now filters on the job (`if:`) and holds `concurrency:` there: skipped jobs never queue. `doctor` warns when a caller lacks it.
+- **Screenshots show in the PR.** The verify job pushes the verifier's and the author's screenshots to an `ai-screenshots` branch (never merged or deployed) and comments them inline (`### 📸 AI screenshots`). It needs `contents: write` (the caller already grants it). Artifacts stay as a backup.
+- **No approve without seeing it.** `verify-pr`: a visible change needs a screenshot that shows it (test-hook numbers are not enough); use the project's slow-motion option (`?timescale=` in AGENTS.md) and retry; otherwise `changes-requested: not seen in a screenshot`. Review: the reviewer subagent or its checklist applied directly, stated which.
+- AGENTS.md template mentions a slow-motion option. Caller pins `v0.4.1`.
+
 ## 0.4.0 (2026-12-09)
 
 **The issue -> AI PR flow is now a reusable workflow.** Copying the whole `ai-issue.yml` into every project meant editing each copy on every dstack change (0.2 -> 0.3.3 did that five times).

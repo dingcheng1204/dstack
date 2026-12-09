@@ -22,13 +22,19 @@ on:
   pull_request_review_comment:
     types: [created]
 
-concurrency:
-  group: ai-issue-${{ github.event.issue.number || github.event.pull_request.number }}
-  cancel-in-progress: false
-
 jobs:
   dstack:
-    uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.4.0
+    # Filter here, not only inside dstack: an issue opened with several labels fires one event per
+    # label, and only one run can wait in a concurrency group. Skipped jobs never queue, so the
+    # `ai-fix` run can't be cancelled by a sibling event.
+    if: |
+      (github.event_name == 'issues' && github.event.label.name == 'ai-fix') ||
+      (github.event_name != 'issues' && contains(github.event.comment.body, '@claude') &&
+       github.event.comment.user.type != 'Bot')
+    concurrency:
+      group: ai-issue-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
+    uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.4.1
     secrets: inherit
     permissions:
       contents: write

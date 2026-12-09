@@ -107,6 +107,9 @@ def check(root: Path, sh: Runner = run) -> Report:
                 r.warn("the AI has no browser in its runs (template older than 0.3.0)", "switch to the reusable workflow")
             if "DSTACK_READ_TOKEN" not in text:
                 r.warn("the dstack checkout has no `token:`; it fails while dstack is private", "switch to the reusable workflow")
+        if reusable and "github.event.label.name == 'ai-fix'" not in text:
+            r.warn("the caller has no job-level `if:` (template older than 0.4.1); sibling label events can cancel the ai-fix run",
+                   "recopy init-project's ai-issue.yml: the `if:` and `concurrency:` move onto the job")
         if reusable and "secrets: inherit" not in text:
             r.fail("the reusable workflow gets no secrets", "add `secrets: inherit` to the job that calls it")
 

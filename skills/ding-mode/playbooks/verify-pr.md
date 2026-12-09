@@ -11,11 +11,12 @@ GitHub Actions started you after another agent finished an `ai-fix` run and open
 ## Steps
 
 1. **Read.** `AGENTS.md` (or `CLAUDE.md`), then the PR: `gh pr view <n>` and `gh pr diff <n>`. Find the linked issue (`Closes #<m>`) and read it with `gh issue view <m>` for what the user actually asked.
-2. **Review.** Run the `reviewer` subagent on the PR diff (`git diff origin/<base>...HEAD`). Keep only findings it reproduces with `file:line`. Also check, yourself: does the change do what the issue asked, and does it break existing behavior the issue did not ask to change?
+2. **Review.** Review the PR diff (`git diff origin/<base>...HEAD`) with the reviewer's rules (`agents/reviewer.md`): run the `reviewer` subagent, or apply its checklist yourself and say which. Keep only findings you can point to with `file:line`. Also check: does the change do what the issue asked, and does it break existing behavior the issue did not ask to change?
 3. **Tests.** Read the browser-test log the workflow ran before you (path and exit code are in your prompt). Failing tests -> name them and the first error. You may re-run one spec to confirm (`npx playwright test <spec>`).
 4. **Browser walk** (required when the diff changes anything a user can see or touch). Load the browser tools first with ToolSearch, query `select:mcp__playwright__browser_navigate,mcp__playwright__browser_snapshot,mcp__playwright__browser_click,mcp__playwright__browser_press_key,mcp__playwright__browser_evaluate,mcp__playwright__browser_wait_for,mcp__playwright__browser_take_screenshot,mcp__playwright__browser_console_messages`. Start the app the way AGENTS.md says (in the background), then walk each journey in the PR's "verify on the preview" list:
    - do what the user would do, read the page and the console errors;
-   - take one screenshot per journey with `browser_take_screenshot` and **no file name** (it lands in the run's `ai-browser-verify` artifact); for short effects, screenshot right after the action;
+   - take one screenshot per journey with `browser_take_screenshot` and **no file name**; the workflow shows them in the PR;
+   - **the screenshot must show the change.** Short effects on a slow software renderer are easy to miss: use the project's slow-motion or pause option if AGENTS.md lists one (such as `?timescale=0.1`), wait until the effect is on screen (read the test hook), then screenshot. Try at least twice before giving up;
    - write down what you saw, not what should happen.
 5. **Comment once** with `gh pr comment <n> --body "<text>"`, under 40 lines, in this shape:
 
@@ -25,8 +26,8 @@ VERDICT: approve | changes-requested
 - Review (same-family): <findings with severity and file:line, or "no findings">
 - Matches the issue: <yes / no, why>
 - Browser tests: <passed / failed: names>
-- Browser walk: <journeys walked and what you saw> — screenshots: N (run artifact `ai-browser-verify`)
+- Browser walk: <journeys walked and what each screenshot shows> — screenshots: N (shown below by the workflow)
 - Still for the human: <what only a person can judge, e.g. feel, timing, looks>
 ```
 
-**VERDICT is `approve`** only when there is no reproduced blocker or major finding, the browser tests pass, and the walk showed the expected behavior (or the change has nothing visible). Anything else is `changes-requested`, with the reason first. Could not walk the page -> say why; that alone makes it `changes-requested`.
+**VERDICT is `approve`** only when there is no blocker or major finding, the browser tests pass, and **a screenshot you took shows the expected change** (or the change has nothing visible). Test-hook numbers alone are not enough for a visible change. Anything else is `changes-requested`, with the reason first: "not seen in a screenshot" is a valid reason and tells the human exactly what to look at. Could not walk the page -> say why; that alone makes it `changes-requested`.
