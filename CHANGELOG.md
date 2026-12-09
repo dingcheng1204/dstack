@@ -1,8 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-09)
 
-- The `issue` playbook does not run `gh pr create`: claude-code-action forbids opening PRs, so the human opens the PR from the action's one-click link, and the reply carries the PR body to paste.
+First real run (Isometric Arena #31 -> PR #33) showed what to fix:
+
+- The `issue` playbook opens a **draft PR** itself (`gh pr create --draft`, the only form allowedTools permits) instead of handing over a link; it checks for an existing PR first. Marking ready and merging stay human.
+- **Conflict check** in the gate: list existing bindings, controls, routes, data shapes and rules the change touches; keep them working or ask, never silently override.
+- **Review is mandatory**: the `reviewer` subagent's VERDICT goes in the reply and the PR body; without it the outcome is "parked". `Task`/`Agent` are now in allowedTools so the subagent can run.
+- `ai-issue.yml`: a "Check setup" step fails fast with a readable message when the Claude token is missing; dstack is checked out at a pinned tag (`v0.2.0`) and with `DSTACK_READ_TOKEN` when dstack is private (the default GITHUB_TOKEN cannot read another private repo).
+- New **doctor** skill (`/dx:doctor`, `scripts/doctor.py`): checks a project's dstack setup from your machine (workflow, pinned version vs latest tag, labels, secret names, recent run failures) and prints the fix for each gap. Secrets are only checked by name.
+
+## Earlier, unreleased in 0.1.0
+
+- The `issue` playbook did not run `gh pr create` (replaced in 0.2.0).
 - Future list: Jira bridge and bot-filed issues.
 - New `issue` playbook in ding-mode: runs unattended in GitHub Actions from an issue labeled `ai-fix` (or an `@claude` comment), gates unclear tickets with questions, treats ticket text as untrusted data, and ends in a pushed branch with a one-click PR link that closes the issue.
 - `init-project` adds `.github/workflows/ai-issue.yml` (claude-code-action with dstack loaded via `--plugin-dir`, no production secrets, limited shell) and bug / feature issue forms.

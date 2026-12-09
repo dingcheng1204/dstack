@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""dstack doctor: check that a project is set up for dstack's issue -> AI draft PR flow.
+
+Run from the project's root. Uses `git` and an authenticated `gh` (REST API only); standard library only.
+Secrets are checked by NAME ONLY (the secrets list API returns no values); values are never read or printed.
+
+Exit code: 0 when nothing is missing (warnings allowed), 1 when something must be fixed.
+"""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+DSTACK_REPO = "dingcheng1204/dstack"
+WORKFLOW = Path(".github/workflows/ai-issue.yml")
+
+Runner = Callable[[list[str]], "tuple[int, str]"]
+
+
+def run(cmd: list[str]) -> tuple[int, str]:
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 127, str(e)
+    return p.returncode, (p.stdout if p.returncode == 0 else p.stderr).strip()
+
+
+@dataclass
+class Report:
+    lines: list[str] = field(default_factory=list)
+    failed: int = 0
+    warned: int = 0
+
+    def ok(self, msg: str) -> None:
+        self.lines.append(f"OK    {msg}")
+
+    def fail(self, msg: str, fix: str) -> None:
+        self.failed += 1
+        self.lines.append(f"FIX   {msg}\n      -> {fix}")
+
+    def warn(self, msg: str, fix: str) -> None:
+        self.warned += 1
+        self.lines.append(f"WARN  {msg}\n      -> {fix}")
+
+
+def _json(rc_out: tuple[int, str]):
+    rc, out = rc_out
+    if rc != 0:
+        return None
+    try:
+        return json.loads(out)
+    except json.JSONDecodeError:
+        return None
+
+
+def version_key(tag: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", tag)) or (0,)
+
+
+def check(root: Path, sh: Runner = run) -> Report:
+    r = Report()
+
+    # REST only (`gh api`): works where GraphQL is blocked, and needs no extra gh scopes.
+    rc, remote = sh(["git", "-C", str(root), "remote", "get-url", "origin"])
+    m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$", remote) if rc == 0 else None
+    repo_info = _json(sh(["gh", "api", f"repos/{m.group(1)}"])) if m else None
+    if not repo_info:
+        r.fail("gh cannot see this repo", "run `gh auth login`, and run doctor from the project's root")
+        return r
+    repo = repo_info["full_name"]
+    default = repo_info.get("default_branch") or "main"
+    r.ok(f"repo {repo} (default branch {default})")
+
+    # 1. Workflow file, and the dstack version it pins.
+    wf = root / WORKFLOW
+    ref = None
+    if not wf.is_file():
+        r.fail(f"{WORKFLOW} is missing", "run /dx:init-project (it only adds missing files)")
+    else:
+        text = wf.read_text(encoding="utf-8")
+        m = re.search(r"repository:\s*" + re.escape(DSTACK_REPO) + r"\s*\n\s*ref:\s*([^\s#]+)", text)
+        ref = m.group(1) if m else None
+        if ref is None:
+            r.fail(f"{WORKFLOW} does not check out {DSTACK_REPO}", "copy the dstack checkout step from init-project's ai-issue.yml")
+        elif ref == "main":
+            r.warn(f"{WORKFLOW} follows dstack@main, so dstack changes reach this repo unannounced",
+                   "pin `ref:` to a dstack release tag (list them with `gh api repos/dingcheng1204/dstack/tags`)")
+        else:
+            r.ok(f"{WORKFLOW} pins dstack {ref}")
+        if "gh pr create --draft" not in text:
+            r.warn("the workflow cannot open draft PRs (template older than 0.2.0)",
+                   "add Bash(gh pr list:*) and Bash(gh pr create --draft:*) to --allowedTools, or recopy the template")
+        if "DSTACK_READ_TOKEN" not in text:
+            r.warn("the dstack checkout has no `token:`; it fails while dstack is private",
+                   "add `token: ${{ secrets.DSTACK_READ_TOKEN || github.token }}` to that step")
+
+    # 2. Label and comment events run the workflow from the default branch only.
+    if _json(sh(["gh", "api", f"repos/{repo}/contents/{WORKFLOW.as_posix()}?ref={default}"])) is None:
+        r.fail(f"{WORKFLOW} is not on {default}; adding ai-fix does nothing until it is",
+               f"merge the PR that adds it into {default}")
+    else:
+        r.ok(f"workflow is on {default}")
+
+    # 3. dstack: latest release, and whether it is private.
+    dstack = _json(sh(["gh", "api", f"repos/{DSTACK_REPO}"]))
+    tags = _json(sh(["gh", "api", f"repos/{DSTACK_REPO}/tags", "--jq", "[.[].name]"])) or []
+    if tags:
+        latest = max(tags, key=version_key)
+        if ref and ref != "main" and version_key(ref) < version_key(latest):
+            r.warn(f"dstack {latest} is out (this repo pins {ref})", f"set `ref: {latest}` in {WORKFLOW} after reading dstack's CHANGELOG")
+    dstack_private = bool(dstack and dstack.get("private"))
+
+    # 4. Labels.
+    names = set(_json(sh(["gh", "api", f"repos/{repo}/labels?per_page=100", "--jq", "[.[].name]"])) or [])
+    if "ai-fix" in names:
+        r.ok("label ai-fix exists")
+    else:
+        r.fail("label ai-fix is missing", 'gh label create ai-fix --color 7057ff --description "Let the AI try this"')
+
+    # 5. Secrets, by name only.
+    secrets = _json(sh(["gh", "api", f"repos/{repo}/actions/secrets", "--jq", "[.secrets[].name]"]))
+    if secrets is None:
+        r.warn("cannot list repo secrets (needs admin on the repo)",
+               f"check https://github.com/{repo}/settings/secrets/actions by hand")
+    else:
+        snames = set(secrets)
+        if snames & {"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"}:
+            r.ok("Claude secret is set (" + ", ".join(sorted(snames & {"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"})) + ")")
+        else:
+            r.fail("no CLAUDE_CODE_OAUTH_TOKEN (or ANTHROPIC_API_KEY) secret",
+                   f"run `claude setup-token`, then `gh secret set CLAUDE_CODE_OAUTH_TOKEN -R {repo}` and paste it")
+        if dstack_private and "DSTACK_READ_TOKEN" not in snames:
+            r.fail("dstack is private and DSTACK_READ_TOKEN is not set",
+                   "fine-grained token: only dingcheng1204/dstack, Contents: Read-only; then "
+                   f"`gh secret set DSTACK_READ_TOKEN -R {repo}`")
+        elif dstack_private:
+            r.ok("DSTACK_READ_TOKEN is set (dstack is private)")
+
+    # 6. The Claude GitHub App cannot be seen with a user token; the last run tells.
+    runs = _json(sh(["gh", "api", f"repos/{repo}/actions/workflows/{WORKFLOW.name}/runs?per_page=10", "--jq",
+                     "[.workflow_runs[] | {databaseId: .id, status, conclusion}]"])) or []
+    done = [x for x in runs if x.get("status") == "completed" and x.get("conclusion") not in ("skipped", "cancelled")]
+    if not done:
+        r.warn("no AI run yet, so the Claude GitHub App is unchecked",
+               "make sure https://github.com/apps/claude is installed on this repo, then try ai-fix on a small issue")
+    elif done[0].get("conclusion") == "success":
+        r.ok("last AI run succeeded (Claude GitHub App works)")
+    else:
+        r.fail(f"last AI run failed (run {done[0]['databaseId']})",
+               f"read it with `gh run view {done[0]['databaseId']} --log-failed`")
+    return r
+
+
+def main(argv: list[str]) -> int:
+    root = Path(argv[1]) if len(argv) > 1 else Path.cwd()
+    report = check(root)
+    print("dstack doctor\n")
+    print("\n".join(report.lines))
+    print(f"\n{report.failed} to fix, {report.warned} warnings")
+    return 1 if report.failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
