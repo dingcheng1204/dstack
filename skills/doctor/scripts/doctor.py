@@ -83,27 +83,32 @@ def check(root: Path, sh: Runner = run) -> Report:
         r.fail(f"{WORKFLOW} is missing", "run /dx:init-project (it only adds missing files)")
     else:
         text = wf.read_text(encoding="utf-8")
-        m = re.search(r"repository:\s*" + re.escape(DSTACK_REPO) + r"\s*\n\s*ref:\s*([^\s#]+)", text)
-        ref = m.group(1) if m else None
+        reusable = re.search(r"uses:\s*" + re.escape(DSTACK_REPO) + r"/\.github/workflows/ai-issue\.yml@([^\s#]+)", text)
+        copied = re.search(r"repository:\s*" + re.escape(DSTACK_REPO) + r"\s*\n\s*ref:\s*([^\s#]+)", text)
+        ref = (reusable or copied).group(1) if (reusable or copied) else None
         if ref is None:
-            r.fail(f"{WORKFLOW} does not check out {DSTACK_REPO}", "copy the dstack checkout step from init-project's ai-issue.yml")
+            r.fail(f"{WORKFLOW} does not use dstack", "recopy init-project's ai-issue.yml (it calls dstack's reusable workflow)")
         elif ref == "main":
             r.warn(f"{WORKFLOW} follows dstack@main, so dstack changes reach this repo unannounced",
-                   "pin `ref:` to a dstack release tag (list them with `gh api repos/dingcheng1204/dstack/tags`)")
+                   "pin it to a dstack release tag (list them with `gh api repos/dingcheng1204/dstack/tags`)")
         else:
-            r.ok(f"{WORKFLOW} pins dstack {ref}")
-        if "Bash(gh pr create" not in text:
-            r.warn("the workflow cannot open PRs (template older than 0.2.0)",
-                   "add Bash(gh pr list:*) and Bash(gh pr create:*) to --allowedTools, or recopy the template")
-        if "verify-pr.md" not in text:
-            r.warn("no independent verify job after the AI's PR (template older than 0.3.2)",
-                   "recopy init-project's ai-issue.yml: the `verify` job reviews, browser-checks and labels needs-human-check")
-        if "mcp__playwright" not in text:
-            r.warn("the AI has no browser in its runs (template older than 0.3.0)",
-                   "recopy init-project's ai-issue.yml: Playwright install, MCP config, mcp__playwright in allowedTools, screenshot upload")
-        if "DSTACK_READ_TOKEN" not in text:
-            r.warn("the dstack checkout has no `token:`; it fails while dstack is private",
-                   "add `token: ${{ secrets.DSTACK_READ_TOKEN || github.token }}` to that step")
+            how = "calls dstack's reusable workflow" if reusable else "pins dstack"
+            r.ok(f"{WORKFLOW} {how} {ref}")
+        if copied and not reusable:
+            # A full copy of the workflow (before 0.4.0): every dstack change means editing it by hand.
+            r.warn("the workflow is a full copy of dstack's (template older than 0.4.0)",
+                   "replace it with init-project's ~15-line ai-issue.yml that calls dstack's reusable workflow; "
+                   "move project-specific hints to its `project-hints` input or AGENTS.md")
+            if "Bash(gh pr create" not in text:
+                r.warn("the workflow cannot open PRs (template older than 0.2.0)", "switch to the reusable workflow")
+            if "verify-pr.md" not in text:
+                r.warn("no independent verify job after the AI's PR (template older than 0.3.2)", "switch to the reusable workflow")
+            if "mcp__playwright" not in text:
+                r.warn("the AI has no browser in its runs (template older than 0.3.0)", "switch to the reusable workflow")
+            if "DSTACK_READ_TOKEN" not in text:
+                r.warn("the dstack checkout has no `token:`; it fails while dstack is private", "switch to the reusable workflow")
+        if reusable and "secrets: inherit" not in text:
+            r.fail("the reusable workflow gets no secrets", "add `secrets: inherit` to the job that calls it")
 
     # 2. Label and comment events run the workflow from the default branch only.
     if _json(sh(["gh", "api", f"repos/{repo}/contents/{WORKFLOW.as_posix()}?ref={default}"])) is None:

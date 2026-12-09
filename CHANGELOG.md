@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 (2026-12-09)
+
+**The issue -> AI PR flow is now a reusable workflow.** Copying the whole `ai-issue.yml` into every project meant editing each copy on every dstack change (0.2 -> 0.3.3 did that five times).
+
+- New `.github/workflows/ai-issue.yml` in dstack (`on: workflow_call`): the `claude` (author) and `verify` jobs, unchanged in behavior from 0.3.3. Both check out dstack at the workflow's own commit (`job.workflow_sha`), so playbooks always match the workflow. Inputs: `node-version` / `node-version-file`, `ui-paths`, `project-hints` (written to a file both agents read), `author-model`.
+- `init-project`'s `ai-issue.yml` is now a ~15-line caller: triggers, concurrency, `uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.4.0`, `secrets: inherit`, permissions, inputs. Upgrading = bumping the tag.
+- Private dstack: allow access from the owner's repositories (dstack Settings -> Actions -> General -> Access), callers keep `DSTACK_READ_TOKEN`.
+- `doctor`: recognizes the caller, warns when a project still has a full copy (with what it misses), fails when `secrets: inherit` is missing.
+- `AGENTS.md` template: a section on serving the app and test hooks for the AI's browser walk.
+- dstack CI runs actionlint on the reusable workflow and the caller template.
+
 ## 0.3.3 (2026-12-09)
 
 - `ai-issue.yml`: `@claude` follow-ups on PRs the AI opened could not run tests: claude-code-action's `restrict_untrusted_prs` treats PRs whose author lacks write access as untrusted, and that author is `claude[bot]`. The restriction is now off only for `claude[bot]` PRs, in both jobs; every other PR author keeps it. Template pins `v0.3.3`.

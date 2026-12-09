@@ -295,7 +295,9 @@ dstack/
 ├── scripts/                 # install-codex.sh, init-project.sh, check_skills.py
 ├── tests/                   # tests for hooks and scripts
 ├── docs/                    # usage, codex, design, dinxnai-skills, issue-to-pr
-└── .github/workflows/ci.yml # skill lint + tests
+└── .github/workflows/
+    ├── ci.yml               # skill lint + tests + actionlint
+    └── ai-issue.yml         # reusable issue -> AI PR workflow that projects call (0.4.0)
 ```
 
 Working on dstack itself:
@@ -637,7 +639,9 @@ dstack/
 ├── scripts/                 # install-codex.sh、init-project.sh、check_skills.py
 ├── tests/                   # hook 與腳本的測試
 ├── docs/                    # usage、codex、design、dinxnai-skills、issue-to-pr
-└── .github/workflows/ci.yml # skill lint + 測試
+└── .github/workflows/
+    ├── ci.yml               # skill lint + 測試 + actionlint
+    └── ai-issue.yml         # 專案呼叫的可重用 issue -> AI PR workflow（0.4.0）
 ```
 
 開發 dstack 本身：
