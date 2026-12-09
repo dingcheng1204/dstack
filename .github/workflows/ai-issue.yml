@@ -290,7 +290,7 @@ jobs:
           for f in $verifier; do cp "$f" "$dir/verifier/"; done
           for f in $author; do cp "$f" "$dir/author/"; done
           git add "$dir" && git commit -q -m "screenshots for PR #$PR (run $GITHUB_RUN_ID)"
-          for i in 1 2 3; do
+          for _attempt in 1 2 3; do
             git push -q origin ai-screenshots && break
             git fetch -q --depth 1 origin ai-screenshots && git rebase -q FETCH_HEAD || true
           done
