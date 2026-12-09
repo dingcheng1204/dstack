@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 (2026-12-09)
+
+- **The AI gets a browser in issue runs.** `ai-issue.yml` installs Playwright's Chromium when the repo has a Playwright config, and starts the Playwright MCP server (`@playwright/mcp`) on the runner's Google Chrome with software WebGL. `mcp__playwright` and `npx playwright test` are allowed; screenshots are uploaded as the run's `ai-browser` artifact.
+- `issue` playbook: anything a user can see or touch gets a browser check: an end-to-end spec run, the journey walked with the MCP tools, a screenshot; the reply reports it (or says the run had no browser).
+- `doctor` warns when a workflow predates the browser setup. Template pins `v0.3.0`.
+
 ## 0.2.0 (2026-12-09)
 
 First real run (Isometric Arena #31 -> PR #33) showed what to fix:

@@ -2,7 +2,7 @@
 
 **English** · [繁體中文](#繁體中文)
 
-Anyone on the team (a user, QA, a PM) files a GitHub issue. When a person with write access adds the `ai-fix` label, Claude Code runs in GitHub Actions, follows dstack's `issue` playbook (gate, conflict check, failing test first, mandatory review), pushes an `ai/` branch and opens a **PR** that closes the issue. You review the evidence, check the preview and merge. This is level L3 of the trust curve in [design.md](design.md).
+Anyone on the team (a user, QA, a PM) files a GitHub issue. When a person with write access adds the `ai-fix` label, Claude Code runs in GitHub Actions, follows dstack's `issue` playbook (gate, conflict check, failing test first, a browser check for anything visible, mandatory review), pushes an `ai/` branch and opens a **PR** that closes the issue. You review the evidence, check the preview and merge. This is level L3 of the trust curve in [design.md](design.md).
 
 ```mermaid
 flowchart LR
@@ -32,7 +32,7 @@ Already set up the project? Run `/dx:init-project` again; it only adds what is m
 3. **Label.** `gh label create ai-fix --color 7057ff --description "Let the AI try this"`.
 4. **dstack read token (only while dstack is private).** A run's own `GITHUB_TOKEN` cannot read another private repo. Create a fine-grained token with access to `dingcheng1204/dstack` only and **Contents: Read-only**, and save it as the repo secret `DSTACK_READ_TOKEN`.
 5. **Package manager.** The workflow uses npm; adapt it like `ci.yml` for bun or pnpm.
-6. **dstack version.** The workflow checks out a pinned dstack tag (`ref: v0.2.0`). Bump it when you want newer playbooks; `/dx:doctor` tells you when one exists.
+6. **dstack version.** The workflow checks out a pinned dstack tag (`ref: v0.3.0`). Bump it when you want newer playbooks; `/dx:doctor` tells you when one exists.
 
 Then run `/dx:doctor` in the project: it checks each item above (secrets by name only) and prints the fix for anything missing. Never paste a token into a chat; set secrets with `gh secret set <NAME>`, which reads it without echoing.
 
@@ -49,6 +49,7 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 - **Who can trigger:** only users with write access. Outsiders can open issues but cannot add the label, so they cannot spend your allowance.
 - **Prompt injection:** the playbook treats issue text as data. Off-limits even if a ticket asks: workflows, env files, secrets, unjustified dependencies, anything on ding-mode's stop-and-ask list.
 - **No production access:** the job gets no Supabase or Vercel secrets. Migrations are written as files, never applied.
+- **Browser:** the AI runs the repo's Playwright tests and drives the runner's Chrome through the Playwright MCP server (software WebGL works). Its screenshots are in the run's `ai-browser` artifact (Actions → the run → Artifacts).
 - **Limited shell:** only the commands in `--allowedTools` run (tests, lint, typecheck, read-only git, `gh issue view`, `gh pr view`/`list`, and `gh pr create`). dstack's hooks also load via `--plugin-dir`.
 - **Opens PRs, never merges:** the action pushes only its own `ai/` branch; the only PR command allowed is `gh pr create` (no merge, approve or auto-merge). Turn on branch protection for `main` where your plan allows it.
 
@@ -61,7 +62,7 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 
 # 繁體中文
 
-團隊裡任何人（使用者、QA、PM）都可以開 GitHub issue。有 write 權限的人加上 `ai-fix` label 後，Claude Code 會在 GitHub Actions 裡照 dstack 的 `issue` playbook 做（先把關、檢查和現有行為的衝突、先寫失敗的測試、必做審查），推一個 `ai/` branch，並開一張會關閉這張 issue 的 **PR**。你看證據、到 preview 確認，再決定是否合併。這就是 [design.md](design.md) 信任曲線的 L3。
+團隊裡任何人（使用者、QA、PM）都可以開 GitHub issue。有 write 權限的人加上 `ai-fix` label 後，Claude Code 會在 GitHub Actions 裡照 dstack 的 `issue` playbook 做（先把關、檢查和現有行為的衝突、先寫失敗的測試、看得到的改動要用瀏覽器檢查、必做審查），推一個 `ai/` branch，並開一張會關閉這張 issue 的 **PR**。你看證據、到 preview 確認，再決定是否合併。這就是 [design.md](design.md) 信任曲線的 L3。
 
 ## `init-project` 會加的檔案
 
@@ -80,7 +81,7 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 3. **Label**：`gh label create ai-fix --color 7057ff --description "Let the AI try this"`。
 4. **dstack 讀取金鑰（dstack 是私有 repo 時才需要）**：執行時內建的 `GITHUB_TOKEN` 讀不到別的私有 repo。做一把只能存取 `dingcheng1204/dstack`、權限只有 **Contents: Read-only** 的 fine-grained token，存成 repo secret `DSTACK_READ_TOKEN`。
 5. **套件管理器**：workflow 用 npm；bun 或 pnpm 請照 `ci.yml` 的方式改。
-6. **dstack 版本**：workflow 固定 checkout 某個 dstack tag（`ref: v0.2.0`）。想用新版 playbook 時再改；`/dx:doctor` 會告訴你有沒有新版。
+6. **dstack 版本**：workflow 固定 checkout 某個 dstack tag（`ref: v0.3.0`）。想用新版 playbook 時再改；`/dx:doctor` 會告訴你有沒有新版。
 
 最後在專案裡跑 `/dx:doctor`：它會逐項檢查上面的設定（secret 只看名字），缺什麼就印出補法。金鑰不要貼進聊天；用 `gh secret set <名稱>` 設定，輸入時不會顯示。
 
@@ -97,6 +98,7 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 - **誰能觸發**：只有有 write 權限的人。外部人士可以開 issue，但不能加 label，所以花不到你的額度。
 - **Prompt injection**：playbook 把 issue 內容當資料看。就算單子要求，也不碰 workflow、env 檔、secret、沒有理由的新依賴，以及 ding-mode 停下來問人清單上的任何事。
 - **碰不到正式環境**：這個 job 沒有 Supabase 或 Vercel 的 secret。Migration 只寫成檔案，不會套用。
+- **瀏覽器**：AI 會跑專案的 Playwright 測試，並透過 Playwright MCP 操作 runner 上的 Chrome（支援軟體 WebGL）。截圖在該次執行的 `ai-browser` artifact（Actions → 那次執行 → Artifacts）。
 - **Shell 受限**：只能跑 `--allowedTools` 列出的指令（測試、lint、型別檢查、唯讀 git、`gh issue view`、`gh pr view`/`list`，以及 `gh pr create`）。dstack 的 hooks 也透過 `--plugin-dir` 載入。
 - **會開 PR、不會合併**：action 只能推自己的 `ai/` branch，唯一允許的 PR 指令是 `gh pr create`（不能合併、核准或開 auto-merge）。方案允許的話，也對 `main` 開 branch protection。
 
