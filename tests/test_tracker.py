@@ -99,6 +99,21 @@ class Text(unittest.TestCase):
         # Text can't become a mention node.
         self.assertNotIn("mention", json.dumps(tracker.text_to_adf("@Ding [~accountid:123]")))
 
+    def test_markdown_marks_and_lists(self):
+        doc = tracker.text_to_adf("[dstack] PR opened #54\n\n**What changed**\n- `main.ts`: hint\n- test\n\n1. Open it\n2. Check\n\nPR: https://github.com/me/app/pull/54")
+        types = [n["type"] for n in doc["content"]]
+        self.assertEqual(types, ["paragraph", "paragraph", "bulletList", "orderedList", "paragraph"])
+        self.assertEqual(doc["content"][1]["content"][0], {"type": "text", "text": "What changed", "marks": [{"type": "strong"}]})
+        first = doc["content"][2]["content"][0]["content"][0]["content"]
+        self.assertEqual(first[0], {"type": "text", "text": "main.ts", "marks": [{"type": "code"}]})
+        self.assertEqual(len(doc["content"][3]["content"]), 2)
+        link = doc["content"][4]["content"][1]
+        self.assertEqual(link["marks"][0], {"type": "link", "attrs": {"href": "https://github.com/me/app/pull/54"}})
+        self.assertEqual(tracker.inline_nodes("see https://x.io/a."), [
+            {"type": "text", "text": "see "},
+            {"type": "text", "text": "https://x.io/a", "marks": [{"type": "link", "attrs": {"href": "https://x.io/a"}}]},
+            {"type": "text", "text": "."}])
+
     def test_marker_and_truncation(self):
         self.assertTrue(tracker.with_marker("hi").startswith("[dstack] hi"))
         self.assertEqual(tracker.with_marker("[dstack] hi"), "[dstack] hi")
