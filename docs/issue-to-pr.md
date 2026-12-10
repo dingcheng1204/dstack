@@ -40,7 +40,7 @@ Already set up the project? Run `/dx:init-project` again; it only adds what is m
 
 ## Setup (once per repo)
 
-The project's `.github/workflows/ai-issue.yml` is ~15 lines: it calls dstack's reusable workflow (`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.5.0`, `secrets: inherit`) and needs no inputs. Project settings live in **`.dstack.yml`** at the repo root (see below). All the logic lives in dstack.
+The project's `.github/workflows/ai-issue.yml` is ~15 lines: it calls dstack's reusable workflow (`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.6.0`, `secrets: inherit`) and needs no inputs. Project settings live in **`.dstack.yml`** at the repo root (see below). All the logic lives in dstack.
 
 1. **Token.** Run `claude setup-token` locally and save the result as the repo secret `CLAUDE_CODE_OAUTH_TOKEN`. Runs then count against your Claude subscription. The token belongs to one person's subscription, so for shared or team repos use an API key from the Claude Console as `ANTHROPIC_API_KEY` instead (the reusable workflow uses whichever secret exists).
 2. **GitHub App.** Install https://github.com/apps/claude on the repo.
@@ -48,17 +48,29 @@ The project's `.github/workflows/ai-issue.yml` is ~15 lines: it calls dstack's r
 4. **`.dstack.yml`.** `/dx:init-project` copies a commented template. Flat `key: value` lines:
    - `node_version_file` (e.g. `.nvmrc`) or `node_version` (default `22`)
    - `ui_paths`: folders whose changes need a screenshot (space-separated)
+   - `install_command` (default `npm ci`; e.g. `pnpm install --frozen-lockfile`, `pip install -r requirements.txt`)
    - `e2e_command` (default `npm run test:e2e`, skipped if the script doesn't exist)
    - `serve`, `url`, `slow_motion`: how the AI starts and opens the app for its browser walk
    - `author_model`, `verify_model`: optional model overrides
    - `hints: |` then indented lines: anything else the agents should know
 
    The verify job reads `.dstack.yml` from the **base** branch, so a PR cannot change how it is verified. Inputs in the caller's `with:` still work and override the file.
-5. **Package manager.** The reusable workflow uses npm (`npm ci`).
-6. **dstack version.** The tag after `@` (`@v0.5.0`) pins everything: workflow, playbooks, hooks. Bump it when you want a newer dstack; `/dx:doctor` tells you when one exists.
+5. **Runner.** GitHub-hosted `ubuntu-latest` by default. A private repo short on Actions minutes can use a self-hosted runner instead (below).
+6. **dstack version.** The tag after `@` (`@v0.6.0`) pins everything: workflow, playbooks, hooks. Bump it when you want a newer dstack; `/dx:doctor` tells you when one exists.
 7. **Project hints.** Longer notes on test hooks can stay in `AGENTS.md` (section "For the AI's browser walk"); `.dstack.yml` holds what the workflow itself needs.
 
 Then run `/dx:doctor` in the project: it checks each item above (secrets by name only) and prints the fix for anything missing. Never paste a token into a chat; set secrets with `gh secret set <NAME>`, which reads it without echoing.
+
+### Self-hosted runner
+
+Public repos: don't; GitHub-hosted runners are free there, and a self-hosted runner would run code from anyone's PR on your machine (`/dx:doctor` fails on it). Private repos: Actions minutes are limited (2,000 a month on GitHub Free), and a runner on your own Linux machine costs none.
+
+1. In the repo: Settings → Actions → Runners → New self-hosted runner, and follow its commands on the machine. Run it as a separate user, not your own account, since the AI's code runs there.
+2. The machine needs `git`, `gh`, `jq`, `python3`, `curl` and Google Chrome; Node comes from `setup-node`. Install Playwright's system libraries once: `sudo npx playwright install-deps chromium`. The workflow checks the tools first and names what's missing.
+3. In the caller: `with:` → `runs-on: self-hosted` (or a JSON list of labels).
+4. Runs wait while the machine is off or asleep.
+
+See [testing-layout.md](testing-layout.md) for spending fewer minutes in the first place.
 
 ## Daily use
 
@@ -111,7 +123,7 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 
 ## 設定（每個 repo 一次）
 
-專案的 `.github/workflows/ai-issue.yml` 只有約 15 行：呼叫 dstack 的可重用 workflow（`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.5.0`、`secrets: inherit`），不用傳參數。專案設定放在 repo 根目錄的 **`.dstack.yml`**（見下）。邏輯全部在 dstack 裡。
+專案的 `.github/workflows/ai-issue.yml` 只有約 15 行：呼叫 dstack 的可重用 workflow（`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.6.0`、`secrets: inherit`），不用傳參數。專案設定放在 repo 根目錄的 **`.dstack.yml`**（見下）。邏輯全部在 dstack 裡。
 
 1. **Token**：本機跑 `claude setup-token`，把結果存成 repo secret `CLAUDE_CODE_OAUTH_TOKEN`，執行時就吃你的 Claude 訂閱額度。這個 token 綁在一個人的訂閱上，共用或團隊 repo 請改用 Claude Console 的 API key，存成 `ANTHROPIC_API_KEY`（可重用 workflow 會用存在的那一個）。
 2. **GitHub App**：在 repo 安裝 https://github.com/apps/claude 。
@@ -119,17 +131,29 @@ Then run `/dx:doctor` in the project: it checks each item above (secrets by name
 4. **`.dstack.yml`**：`/dx:init-project` 會複製一份有註解的範本，每行 `key: value`：
    - `node_version_file`（例如 `.nvmrc`）或 `node_version`（預設 `22`）
    - `ui_paths`：改到就要截圖的資料夾（空白分隔）
+   - `install_command`（預設 `npm ci`；例如 `pnpm install --frozen-lockfile`、`pip install -r requirements.txt`）
    - `e2e_command`（預設 `npm run test:e2e`，沒有這個 script 就跳過）
    - `serve`、`url`、`slow_motion`：AI 走瀏覽器時怎麼啟動、打開網站
    - `author_model`、`verify_model`：選填，換模型用
    - `hints: |` 下面縮排幾行：其他要讓 AI 知道的事
 
    verify job 從 **base** 分支讀 `.dstack.yml`，所以 PR 改不了自己的驗證方式。呼叫端 `with:` 的參數仍然有效，而且優先於檔案。
-5. **套件管理器**：可重用 workflow 用 npm（`npm ci`）。
-6. **dstack 版本**：`@` 後面的 tag（`@v0.5.0`）決定一切：workflow、playbook、hooks。想升級就改它；`/dx:doctor` 會告訴你有沒有新版。
+5. **Runner**：預設用 GitHub 的 `ubuntu-latest`。私有 repo 分鐘數不夠時，可以改用 self-hosted runner（見下）。
+6. **dstack 版本**：`@` 後面的 tag（`@v0.6.0`）決定一切：workflow、playbook、hooks。想升級就改它；`/dx:doctor` 會告訴你有沒有新版。
 7. **專案提示**：測試掛鉤的長說明可以留在 `AGENTS.md`（「For the AI's browser walk」那段）；workflow 本身需要的放 `.dstack.yml`。
 
 最後在專案裡跑 `/dx:doctor`：它會逐項檢查上面的設定（secret 只看名字），缺什麼就印出補法。金鑰不要貼進聊天；用 `gh secret set <名稱>` 設定，輸入時不會顯示。
+
+### Self-hosted runner
+
+公開 repo：不要用。公開 repo 用 GitHub 的 runner 不計費，而 self-hosted runner 會讓任何人 PR 裡的程式碼在你的電腦上跑（`/dx:doctor` 會判定失敗）。私有 repo：Actions 分鐘數有限（GitHub Free 每月 2,000 分鐘），跑在自己的 Linux 電腦上不計費。
+
+1. 在 repo：Settings → Actions → Runners → New self-hosted runner，照它給的指令在電腦上設定。用獨立的使用者跑，不要用你自己的帳號，因為 AI 寫的程式會在上面執行。
+2. 電腦要有 `git`、`gh`、`jq`、`python3`、`curl` 和 Google Chrome；Node 由 `setup-node` 安裝。Playwright 的系統函式庫裝一次：`sudo npx playwright install-deps chromium`。workflow 會先檢查，缺什麼會直接說。
+3. 在呼叫端：`with:` → `runs-on: self-hosted`（或 JSON 格式的標籤清單）。
+4. 電腦關機或休眠時，工作會排隊等它上線。
+
+想從源頭少用分鐘數，見 [testing-layout.md](testing-layout.md#繁體中文)。
 
 ## 日常用法
 

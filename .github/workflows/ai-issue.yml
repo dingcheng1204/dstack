@@ -33,6 +33,13 @@ on:
         description: Extra instructions for both agents, added to .dstack.yml hints (prefer .dstack.yml or AGENTS.md)
         type: string
         default: ""
+      runs-on:
+        description: >-
+          Runner for both jobs: a label such as ubuntu-latest (default) or self-hosted, or a JSON array of
+          labels such as ["self-hosted","linux"]. Self-hosted runners cost no Actions minutes; use them only
+          on private repos. Chosen before checkout, so it can't come from .dstack.yml.
+        type: string
+        default: ubuntu-latest
       author-model:
         description: Model for the author agent, such as claude-opus-5-5 (overrides .dstack.yml author_model)
         type: string
@@ -51,7 +58,7 @@ jobs:
       (github.event_name == 'issues' && github.event.label.name == 'ai-fix') ||
       (github.event_name != 'issues' && contains(github.event.comment.body, '@claude') &&
        github.event.comment.user.type != 'Bot')
-    runs-on: ubuntu-latest
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
     timeout-minutes: 45
     permissions:
       contents: write
@@ -64,6 +71,15 @@ jobs:
       turns: ${{ steps.usage.outputs.turns }}
       cost: ${{ steps.usage.outputs.cost }}
     steps:
+      - name: Runner has the tools dstack needs
+        if: runner.environment != 'github-hosted'
+        run: |
+          missing=""
+          for tool in git gh jq python3 curl; do command -v "$tool" >/dev/null || missing="$missing $tool"; done
+          command -v google-chrome >/dev/null || command -v google-chrome-stable >/dev/null || missing="$missing google-chrome"
+          if [ -n "$missing" ]; then
+            echo "::error::self-hosted runner is missing:$missing (see dstack docs/issue-to-pr.md, Self-hosted runner)"; exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           fetch-depth: 50
@@ -108,19 +124,25 @@ jobs:
           if [ -n "$IN_HINTS" ]; then printf '\n%s\n' "$IN_HINTS" >> "$RUNNER_TEMP/project-hints.md"; fi
           cat "$GITHUB_OUTPUT"
 
-      # npm shown; adapt like ci.yml for bun or pnpm. Needed for tests and the edit hooks.
+      # Node is needed for the browser (Playwright MCP) and the edit hooks, whatever the project's stack.
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ steps.cfg.outputs.node_version }}
           node-version-file: ${{ steps.cfg.outputs.node_version_file }}
-          cache: npm
-      - run: npm ci
+          cache: ${{ hashFiles('package-lock.json') != '' && 'npm' || '' }}
+      - name: Install dependencies (.dstack.yml install_command)
+        env:
+          INSTALL_COMMAND: ${{ steps.cfg.outputs.install_command }}
+        run: bash -c "$INSTALL_COMMAND"
 
       # A browser for the AI. Playwright's own Chromium for the repo's e2e tests; the MCP server
       # below uses the runner's preinstalled Google Chrome (channel: chrome).
       - name: Install Playwright browser
         if: hashFiles('playwright.config.*') != ''
-        run: npx playwright install --with-deps chromium
+        run: |
+          # --with-deps needs sudo apt; self-hosted runners install the system libraries once by hand.
+          if [ "$RUNNER_ENVIRONMENT" = "github-hosted" ]; then npx playwright install --with-deps chromium
+          else npx playwright install chromium; fi
       - name: Browser config for the AI (Playwright MCP)
         run: |
           mkdir -p "$RUNNER_TEMP/ai-browser"
@@ -178,7 +200,7 @@ jobs:
   verify:
     needs: claude
     if: needs.claude.result == 'success'
-    runs-on: ubuntu-latest
+    runs-on: ${{ startsWith(inputs.runs-on, '[') && fromJSON(inputs.runs-on) || inputs.runs-on }}
     timeout-minutes: 40
     permissions:
       contents: write # only to push screenshots to the ai-screenshots branch
@@ -187,6 +209,15 @@ jobs:
       id-token: write
       actions: read
     steps:
+      - name: Runner has the tools dstack needs
+        if: runner.environment != 'github-hosted'
+        run: |
+          missing=""
+          for tool in git gh jq python3 curl; do command -v "$tool" >/dev/null || missing="$missing $tool"; done
+          command -v google-chrome >/dev/null || command -v google-chrome-stable >/dev/null || missing="$missing google-chrome"
+          if [ -n "$missing" ]; then
+            echo "::error::self-hosted runner is missing:$missing (see dstack docs/issue-to-pr.md, Self-hosted runner)"; exit 1
+          fi
       # Which PR to verify: the branch the coder pushed, or the PR an @claude comment was on.
       - name: Find the PR
         id: pr
@@ -248,12 +279,18 @@ jobs:
         with:
           node-version: ${{ steps.cfg.outputs.node_version }}
           node-version-file: ${{ steps.cfg.outputs.node_version_file }}
-          cache: npm
+          cache: ${{ hashFiles('package-lock.json') != '' && 'npm' || '' }}
       - if: steps.pr.outputs.number != '' && steps.pr.outputs.state == 'OPEN'
-        run: npm ci
+        name: Install dependencies (.dstack.yml install_command)
+        env:
+          INSTALL_COMMAND: ${{ steps.cfg.outputs.install_command }}
+        run: bash -c "$INSTALL_COMMAND"
       - if: steps.pr.outputs.number != '' && steps.pr.outputs.state == 'OPEN' && hashFiles('playwright.config.*') != ''
         name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        run: |
+          # --with-deps needs sudo apt; self-hosted runners install the system libraries once by hand.
+          if [ "$RUNNER_ENVIRONMENT" = "github-hosted" ]; then npx playwright install --with-deps chromium
+          else npx playwright install chromium; fi
       - if: steps.pr.outputs.number != '' && steps.pr.outputs.state == 'OPEN'
         name: Browser config for the verifier (Playwright MCP)
         run: |

@@ -1,0 +1,97 @@
+# Browser tests on the deployed site (dstack template, 0.6.0). Copy to .github/workflows/ if the app
+# deploys to Vercel previews; dstack's /dx:doctor suggests it, init-project does not add it by itself.
+#
+# Where the browser tests run (see dstack docs/testing-layout.md):
+#  - CI (ci.yml): fast checks only (typecheck, lint, unit tests, build);
+#  - Vercel preview: the full suite, once per push (this workflow);
+#  - AI PRs: dstack's verify job runs it too (it needs the result for its gate);
+#  - production: a smoke test only (SMOKE_COMMAND), since the same code passed the full suite on its preview.
+#
+# Vercel tells GitHub about deployments through GitHub Deployments (deployment_status) or a
+# repository_dispatch `vercel.deployment.success`; both are accepted. GitHub only runs these for the
+# workflow file on the default branch. Protected previews need the repo secret
+# VERCEL_AUTOMATION_BYPASS_SECRET, and the test config must send it as `x-vercel-protection-bypass`.
+# The tests read the URL from E2E_BASE_URL (Playwright: `use.baseURL`).
+
+name: Deployed site e2e
+
+on:
+  deployment_status:
+  repository_dispatch:
+    types:
+      - 'vercel.deployment.success'
+  # Manual run against any deployment URL (also the fallback while dispatch events aren't arriving).
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Deployment URL to test
+        required: true
+      sha:
+        description: Commit the deployment should be serving (full SHA)
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  E2E_COMMAND: npm run test:e2e
+  # A few fast checks: the deployed commit is served (EXPECTED_SHA) and the app starts.
+  SMOKE_COMMAND: npx playwright test e2e/deploy.spec.ts
+
+jobs:
+  e2e:
+    name: browser tests on the deployed site
+    # deployment_status also fires for pending/failure; only test successful deployments.
+    if: github.event_name != 'deployment_status' || github.event.deployment_status.state == 'success'
+    # Job-level so skipped (non-success) events never cancel a running test. One run per deployment URL.
+    concurrency:
+      group: deployed-e2e-${{ github.event.client_payload.url || github.event.deployment_status.environment_url || inputs.url }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Deployment details
+        env:
+          PAYLOAD_URL: ${{ github.event.client_payload.url || github.event.deployment_status.environment_url || github.event.deployment_status.target_url || inputs.url }}
+          PAYLOAD_SHA: ${{ github.event.client_payload.git.sha || github.event.deployment.sha || inputs.sha }}
+          PAYLOAD_ENV: ${{ github.event.client_payload.environment || github.event.deployment.environment }}
+          PAYLOAD_PROJECT: ${{ github.event.client_payload.project.name }}
+        run: |
+          echo "event=$GITHUB_EVENT_NAME url=$PAYLOAD_URL sha=$PAYLOAD_SHA environment=$PAYLOAD_ENV project=$PAYLOAD_PROJECT"
+          url="$PAYLOAD_URL"
+          case "$url" in http://*|https://*) ;; *) url="https://$url" ;; esac
+          if [ -z "$PAYLOAD_URL" ] || [ -z "$PAYLOAD_SHA" ]; then
+            echo "::error::payload is missing url or git.sha"; exit 1
+          fi
+          {
+            echo "E2E_BASE_URL=$url"
+            echo "EXPECTED_SHA=$PAYLOAD_SHA"
+            echo "DEPLOY_ENV=$PAYLOAD_ENV"
+          } >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.client_payload.git.sha || github.event.deployment.sha || inputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Browser tests (full suite on previews, smoke test on production)
+        run: |
+          shopt -s nocasematch
+          if [[ "$DEPLOY_ENV" == *production* ]]; then
+            echo "production deployment: smoke test only"; bash -c "$SMOKE_COMMAND"
+          else
+            bash -c "$E2E_COMMAND"
+          fi
+        env:
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: deployed-e2e-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

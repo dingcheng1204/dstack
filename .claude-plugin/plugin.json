@@ -1,6 +1,6 @@
 {
   "name": "dx",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "dstack: Ding's AI dev workflow for small full-stack web projects. Claude Code writes, Codex reviews, every claim ships with evidence. Inspired by pstack.",
   "author": {
     "name": "Ding Cheng",

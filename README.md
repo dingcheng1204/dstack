@@ -294,7 +294,7 @@ dstack/
 ├── hooks/                   # hooks.json + scripts/*.py
 ├── scripts/                 # install-codex.sh, init-project.sh, check_skills.py
 ├── tests/                   # tests for hooks and scripts
-├── docs/                    # usage, codex, design, dinxnai-skills, issue-to-pr
+├── docs/                    # usage, codex, design, dinxnai-skills, issue-to-pr, testing-layout
 └── .github/workflows/
     ├── ci.yml               # skill lint + tests + actionlint
     └── ai-issue.yml         # reusable issue -> AI PR workflow that projects call (0.4.0)
@@ -332,6 +332,7 @@ Each doc has an English version first and the Traditional Chinese version after 
 - [docs/walkthrough.md](docs/walkthrough.md): real scenarios step by step (install, first run in a project, adding a feature, fixing a bug)
 - [docs/usage.md](docs/usage.md): detailed usage and examples for every skill and playbook
 - [docs/issue-to-pr.md](docs/issue-to-pr.md): teammates file issues, the `ai-fix` label turns them into ready-to-open PRs
+- [docs/testing-layout.md](docs/testing-layout.md): where CI, preview and production tests run, and why only once
 - [docs/codex.md](docs/codex.md): splitting work between Claude Code and Codex, handoffs, usage
 - [docs/design.md](docs/design.md): design principles, and what was kept, simplified or dropped from pstack
 - [docs/dinxnai-skills.md](docs/dinxnai-skills.md): how the domain skill library plugs in
@@ -674,6 +675,7 @@ claude plugin validate .                  # Claude Code 官方檢查
 - [docs/walkthrough.md](docs/walkthrough.md)：真實情境逐步示範（安裝、第一次進專案、加新功能、修 bug）
 - [docs/usage.md](docs/usage.md)：每個 skill 與 playbook 的詳細用法和範例
 - [docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)：隊友開 issue，加上 `ai-fix` label 就變成審查過的 PR
+- [docs/testing-layout.md](docs/testing-layout.md#繁體中文)：CI、preview、正式站各跑什麼測試，為什麼只跑一次
 - [docs/codex.md](docs/codex.md)：Claude Code 與 Codex 的分工、交接、用量
 - [docs/design.md](docs/design.md)：設計原則，以及從 pstack 保留、簡化、捨棄了什麼
 - [docs/dinxnai-skills.md](docs/dinxnai-skills.md)：領域 skill 庫怎麼接上

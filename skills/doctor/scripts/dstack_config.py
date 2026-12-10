@@ -22,6 +22,7 @@ DEFAULTS: dict[str, str] = {
     "node_version": "22",  # ignored when node_version_file is set
     "node_version_file": "",
     "ui_paths": "src app apps components pages public",  # prefixes that count as visible (screenshot rule)
+    "install_command": "npm ci",  # installs dependencies in both jobs (pnpm, pip, dotnet restore...)
     "e2e_command": "npm run test:e2e",  # browser tests the verify job runs itself
     "serve": "",  # how to serve the app for a browser walk, e.g. npm run build && npm run preview -- --port 4173
     "url": "",  # what to open once served, e.g. http://localhost:4173/?quality=test
@@ -33,6 +34,7 @@ DEFAULTS: dict[str, str] = {
 DESCRIPTIONS = {
     "node_version": "Node.js version when node_version_file is empty",
     "node_version_file": "file with the Node.js version, such as .nvmrc",
+    "install_command": "command that installs dependencies",
     "ui_paths": "space-separated path prefixes that count as visible",
     "e2e_command": "browser-test command the verify job runs",
     "serve": "command that serves the app for the AI's browser walk",

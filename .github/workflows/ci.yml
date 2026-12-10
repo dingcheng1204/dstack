@@ -30,4 +30,5 @@ jobs:
           pip install actionlint-py==1.7.12.25
           actionlint -ignore 'property "workflow_(repository|sha)" is not defined' \
             -ignore 'input "restrict_untrusted_prs" is not defined' \
-            .github/workflows/*.yml skills/init-project/assets/ai-issue.yml
+            .github/workflows/*.yml skills/init-project/assets/ai-issue.yml \
+            skills/init-project/assets/deployed-e2e.yml skills/init-project/assets/ci.yml
