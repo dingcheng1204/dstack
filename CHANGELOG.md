@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0 (2026-12-10)
+
+**Project settings move to `.dstack.yml`; every run reports what it cost.**
+
+- **`.dstack.yml`** at the project root: `node_version(_file)`, `ui_paths`, `e2e_command`, `serve`, `url`, `slow_motion`, `author_model`, `verify_model`, `hints`. Read by a stdlib script (`skills/doctor/scripts/dstack_config.py`); the caller's `with:` inputs still override it. The verify job reads it from the base branch, so a PR cannot change its own verification. The caller template has no `with:` block any more, and `init-project` copies a commented `.dstack.yml`.
+- `serve` / `url` / `slow_motion` turn into walk instructions for both agents, so projects no longer repeat them in `project-hints`.
+- `e2e_command` replaces the fixed `npm run test:e2e`; `verify_model` picks the verifier's model.
+- **Run summary:** the verify job always posts `### 📸 dstack run`: author and verifier turns and estimated cost (from the action's execution log, API-equivalent), browser-test result, and screenshots when there are any.
+- **Cleanup:** screenshot folders of closed PRs are removed from `ai-screenshots` on later runs.
+- Includes 0.4.2 (`vercel.json` on the screenshots branch so Vercel stops building it).
+- `doctor` checks `.dstack.yml`: fails on a line it can't read, warns on unknown keys, a missing file, or no `serve`/`url`.
+- Docs: the private-dstack steps (Access setting, `DSTACK_READ_TOKEN`) are gone now that dstack is public. Caller pins `v0.5.0`.
+
 ## 0.4.2 (2026-12-09)
 
 - The `ai-screenshots` branch gets a `vercel.json` with `git.deploymentEnabled: false`, so Vercel no longer tries to build it (it has only images; every push sent a "Preview deployment failed: npm ci" email). Added to existing branches on the next run too.

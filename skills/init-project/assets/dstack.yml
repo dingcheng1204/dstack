@@ -1,0 +1,18 @@
+# dstack settings for this project. Every key is optional; delete what you don't need.
+# Read by dstack's reusable ai-issue workflow (author and verify jobs) and checked by /dx:doctor.
+# Format: flat `key: value` lines; `hints: |` takes free text. Workflow inputs override these.
+
+node_version_file: .nvmrc          # or node_version: "22"
+ui_paths: src app components pages public   # changes here need a screenshot from the verifier
+
+# How the agents run and walk the app (also worth a line in AGENTS.md):
+e2e_command: npm run test:e2e      # browser tests the verify job runs itself
+serve: npm run build && npm run preview -- --port 4173
+url: http://localhost:4173/
+slow_motion: ""                    # e.g. "&timescale=0.1" if the app has a slow-motion option
+
+# author_model: claude-opus-5-5    # stronger author, spends allowance faster
+# verify_model:
+
+hints: |
+  <Anything both agents need that AGENTS.md doesn't say: test hooks, seeds, accounts to use.>
