@@ -65,6 +65,56 @@ def version_key(tag: str) -> tuple[int, ...]:
     return tuple(int(x) for x in re.findall(r"\d+", tag)) or (0,)
 
 
+E2E_RE = re.compile(r"playwright test|test:e2e|cypress run|npm run e2e")
+
+
+def workflow_texts(root: Path) -> dict[str, str]:
+    d = root / ".github" / "workflows"
+    if not d.is_dir():
+        return {}
+    return {f.name: f.read_text(encoding="utf-8", errors="replace")
+            for f in sorted(d.iterdir()) if f.suffix in (".yml", ".yaml")}
+
+
+def check_test_layout(root: Path, r: "Report") -> None:
+    """Where the browser tests run. Advice only: never fails, never edits files."""
+    texts = workflow_texts(root)
+    on_deploy = [n for n, t in texts.items()
+                 if re.search(r"^\s*(deployment_status|repository_dispatch):", t, re.M) and E2E_RE.search(t)]
+    on_ci = [n for n, t in texts.items()
+             if n not in on_deploy and n != WORKFLOW.name
+             and re.search(r"^\s*(pull_request|push):", t, re.M) and E2E_RE.search(t)]
+    vercel = (root / "vercel.json").is_file() or (root / ".vercel").is_dir()
+    template = "dstack's skills/init-project/assets/deployed-e2e.yml"
+    if on_ci and on_deploy:
+        r.warn(f"browser tests run in CI ({', '.join(on_ci)}) and again on the deployed site ({', '.join(on_deploy)}): "
+               "the same tests on the same code, spending Actions minutes twice",
+               "keep CI to fast checks and run the full suite on the preview, a smoke test on production "
+               "(see dstack docs/testing-layout.md)")
+    elif on_deploy:
+        r.ok(f"browser tests run on the deployed site ({', '.join(on_deploy)}), not in CI")
+    elif vercel and on_ci:
+        r.warn(f"browser tests run in CI ({', '.join(on_ci)}) but never on the Vercel deployment",
+               f"consider {template}: full suite on the preview instead of CI, smoke test on production")
+    elif vercel:
+        r.warn("the app deploys to Vercel but no workflow runs browser tests on the deployment",
+               f"copy {template} into .github/workflows/ once the project has Playwright tests")
+
+
+def check_runner(text: str, private: bool, r: "Report") -> None:
+    m = re.search(r"^\s*runs-on:\s*(.+)$", text, re.M)
+    if not m:
+        return
+    value = m.group(1).strip().strip("'\"")
+    if "self-hosted" not in value:
+        r.ok(f"AI runs use the runner {value}")
+    elif private:
+        r.ok(f"AI runs use a self-hosted runner ({value}): no Actions minutes")
+    else:
+        r.fail("a public repo runs AI jobs on a self-hosted runner, so code from anyone's PR could run on your machine",
+               "use GitHub-hosted runners (free on public repos): remove `runs-on:` from the caller's `with:`")
+
+
 def check(root: Path, sh: Runner = run) -> Report:
     r = Report()
 
@@ -115,6 +165,8 @@ def check(root: Path, sh: Runner = run) -> Report:
                    "recopy init-project's ai-issue.yml: the `if:` and `concurrency:` move onto the job")
         if reusable and "secrets: inherit" not in text:
             r.fail("the reusable workflow gets no secrets", "add `secrets: inherit` to the job that calls it")
+        if reusable:
+            check_runner(text, bool(repo_info.get("private")), r)
 
     # 1b. .dstack.yml (project settings the reusable workflow reads).
     conf = root / ".dstack.yml"
@@ -133,6 +185,9 @@ def check(root: Path, sh: Runner = run) -> Report:
             if not (values.get("serve") or values.get("url")):
                 r.warn(".dstack.yml says nothing about serving the app, so the verifier has to guess how to walk it",
                        "set serve and url (and slow_motion if the app has one)")
+
+    # 1c. Where the browser tests run (advice).
+    check_test_layout(root, r)
 
     # 2. Label and comment events run the workflow from the default branch only.
     if _json(sh(["gh", "api", f"repos/{repo}/contents/{WORKFLOW.as_posix()}?ref={default}"])) is None:

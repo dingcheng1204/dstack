@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 (2026-12-10)
+
+**Spend fewer Actions minutes; run on any stack.** Isometric Arena used 1,889 of 2,000 free minutes in ten days, almost all on the same browser tests run five times per AI PR.
+
+- **Self-hosted runner:** new `runs-on` input (label or JSON list; default `ubuntu-latest`). On runners that aren't GitHub-hosted the jobs first check for `git gh jq python3 curl google-chrome`, and Playwright installs without `--with-deps` (no sudo). `doctor` fails a public repo that uses a self-hosted runner. Caller template shows it commented out.
+- **`install_command`** in `.dstack.yml` (default `npm ci`) replaces the fixed `npm ci`; the npm cache is used only when `package-lock.json` exists. With `e2e_command`, pnpm / Python / .NET projects need no workflow edits.
+- **Test layout:** `docs/testing-layout.md` (EN + 繁中): fast checks in CI, the full browser suite once on the Vercel preview, a smoke test on production. New template `skills/init-project/assets/deployed-e2e.yml` (`E2E_COMMAND`, `SMOKE_COMMAND`); `init-project` mentions it but does not add it. `doctor` warns when browser tests run both in CI and on the deployment, or when a Vercel project has none on the deployment (advice only).
+- dstack CI lints the `ci.yml` and `deployed-e2e.yml` templates too. Caller pins `v0.6.0`.
+
 ## 0.5.0 (2026-12-10)
 
 **Project settings move to `.dstack.yml`; every run reports what it cost.**

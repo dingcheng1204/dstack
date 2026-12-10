@@ -5,6 +5,8 @@
 node_version_file: .nvmrc          # or node_version: "22"
 ui_paths: src app components pages public   # changes here need a screenshot from the verifier
 
+install_command: npm ci           # pnpm install --frozen-lockfile, pip install -r requirements.txt, dotnet restore...
+
 # How the agents run and walk the app (also worth a line in AGENTS.md):
 e2e_command: npm run test:e2e      # browser tests the verify job runs itself
 serve: npm run build && npm run preview -- --port 4173

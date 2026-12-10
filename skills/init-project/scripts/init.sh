@@ -93,3 +93,4 @@ if [ "${#existing[@]}" -eq 0 ]; then echo "  (nothing)"; else printf '  = %s\n' 
 echo
 echo "Next: add a 'check' script to package.json, merge eslint.dstack.js and tsconfig.dstack.json, fill AGENTS.md."
 echo "Issue -> AI PR: add the CLAUDE_CODE_OAUTH_TOKEN secret and the ai-fix label (see .github/workflows/ai-issue.yml), then fill in .dstack.yml."
+echo "Browser tests on Vercel previews: copy dstack's skills/init-project/assets/deployed-e2e.yml when you have Playwright tests (docs/testing-layout.md)."

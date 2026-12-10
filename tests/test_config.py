@@ -65,6 +65,12 @@ class Resolve(unittest.TestCase):
         self.assertEqual(cfg["node_version"], "")  # node_version_file set -> version cleared
         self.assertEqual(cfg["node_version_file"], ".nvmrc")
 
+    def test_install_command_defaults_to_npm_ci(self):
+        self.assertEqual(cfgmod.resolve({}, {})["install_command"], "npm ci")
+        values, unknown = cfgmod.parse("install_command: pnpm install --frozen-lockfile\n")
+        self.assertEqual(unknown, [])
+        self.assertEqual(cfgmod.resolve(values, {})["install_command"], "pnpm install --frozen-lockfile")
+
     def test_hints_text_includes_walk_and_slow_motion(self):
         values, _ = cfgmod.parse(SAMPLE)
         text = cfgmod.hints_text(cfgmod.resolve(values, {}))
