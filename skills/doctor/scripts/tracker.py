@@ -122,27 +122,59 @@ def adf_to_text(node) -> str:
     return inner()
 
 
+INLINE = re.compile(r"\*\*(?P<b>[^*\n]+?)\*\*|`(?P<c>[^`\n]+)`|(?P<u>https?://[^\s<>()]+[^\s<>().,;:!?'\"])")
+
+
+def inline_nodes(line: str) -> list[dict]:
+    """**bold**, `code` and bare URLs -> ADF text marks. Never mention nodes: text can't ping anyone."""
+    nodes: list[dict] = []
+    pos = 0
+    for m in INLINE.finditer(line):
+        if m.start() > pos:
+            nodes.append({"type": "text", "text": line[pos:m.start()]})
+        if m.group("b") is not None:
+            nodes.append({"type": "text", "text": m.group("b"), "marks": [{"type": "strong"}]})
+        elif m.group("c") is not None:
+            nodes.append({"type": "text", "text": m.group("c"), "marks": [{"type": "code"}]})
+        else:
+            url = m.group("u")
+            nodes.append({"type": "text", "text": url, "marks": [{"type": "link", "attrs": {"href": url}}]})
+        pos = m.end()
+    if pos < len(line):
+        nodes.append({"type": "text", "text": line[pos:]})
+    return nodes
+
+
 def text_to_adf(text: str) -> dict:
-    """Plain text with ``` fences -> ADF: paragraphs (lines kept with hard breaks), headings, code blocks."""
+    """Light Markdown -> ADF: paragraphs (lines kept with hard breaks), # headings, - and 1. lists,
+    ``` code blocks, **bold**, `code` and links."""
     content: list[dict] = []
     para: list[str] = []
+    items: list[str] = []
+    kind = ""
 
     def flush() -> None:
-        if not para:
-            return
-        nodes: list[dict] = []
-        for i, ln in enumerate(para):
-            if i:
-                nodes.append({"type": "hardBreak"})
-            if ln:
-                nodes.append({"type": "text", "text": ln})
-        content.append({"type": "paragraph", "content": nodes})
-        para.clear()
+        nonlocal kind
+        if para:
+            nodes: list[dict] = []
+            for i, ln in enumerate(para):
+                if i:
+                    nodes.append({"type": "hardBreak"})
+                nodes += inline_nodes(ln)
+            content.append({"type": "paragraph", "content": nodes})
+            para.clear()
+        if items:
+            content.append({"type": kind, "content": [
+                {"type": "listItem", "content": [{"type": "paragraph", "content": inline_nodes(it)}]} for it in items]})
+            items.clear()
+        kind = ""
 
     lines = text.splitlines()
     i = 0
     while i < len(lines):
         ln = lines[i]
+        bullet = re.match(r"^\s*[-*]\s+(.*)$", ln)
+        number = re.match(r"^\s*\d+[.)]\s+(.*)$", ln)
         if ln.startswith("```"):
             flush()
             lang = ln[3:].strip()
@@ -157,11 +189,18 @@ def text_to_adf(text: str) -> dict:
             content.append(block)
         elif m := re.match(r"^(#{1,6})\s+(.*)$", ln):
             flush()
-            content.append({"type": "heading", "attrs": {"level": len(m.group(1))},
-                            "content": [{"type": "text", "text": m.group(2)}]})
+            content.append({"type": "heading", "attrs": {"level": len(m.group(1))}, "content": inline_nodes(m.group(2))})
+        elif bullet or number:
+            want = "bulletList" if bullet else "orderedList"
+            if para or (kind and kind != want):
+                flush()
+            kind = want
+            items.append((bullet or number).group(1))
         elif not ln.strip():
             flush()
         else:
+            if items:
+                flush()
             para.append(ln)
         i += 1
     flush()
