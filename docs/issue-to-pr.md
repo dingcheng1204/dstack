@@ -40,7 +40,7 @@ Already set up the project? Run `/dx:init-project` again; it only adds what is m
 
 ## Setup (once per repo)
 
-The project's `.github/workflows/ai-issue.yml` is ~15 lines: it calls dstack's reusable workflow (`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.7.0`, `secrets: inherit`) and needs no inputs. Project settings live in **`.dstack.yml`** at the repo root (see below). All the logic lives in dstack.
+The project's `.github/workflows/ai-issue.yml` is ~15 lines: it calls dstack's reusable workflow (`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.7.1`, `secrets: inherit`) and needs no inputs. Project settings live in **`.dstack.yml`** at the repo root (see below). All the logic lives in dstack.
 
 1. **Token.** Run `claude setup-token` locally and save the result as the repo secret `CLAUDE_CODE_OAUTH_TOKEN`. Runs then count against your Claude subscription. The token belongs to one person's subscription, so for shared or team repos use an API key from the Claude Console as `ANTHROPIC_API_KEY` instead (the reusable workflow uses whichever secret exists).
 2. **GitHub App.** Install https://github.com/apps/claude on the repo.
@@ -57,7 +57,7 @@ The project's `.github/workflows/ai-issue.yml` is ~15 lines: it calls dstack's r
 
    The verify job reads `.dstack.yml` from the **base** branch, so a PR cannot change how it is verified. Inputs in the caller's `with:` still work and override the file.
 5. **Runner.** GitHub-hosted `ubuntu-latest` by default. A private repo short on Actions minutes can use a self-hosted runner instead (below).
-6. **dstack version.** The tag after `@` (`@v0.7.0`) pins everything: workflow, playbooks, hooks. Bump it when you want a newer dstack; `/dx:doctor` tells you when one exists.
+6. **dstack version.** The tag after `@` (`@v0.7.1`) pins everything: workflow, playbooks, hooks. Bump it when you want a newer dstack; `/dx:doctor` tells you when one exists.
 7. **Project hints.** Longer notes on test hooks can stay in `AGENTS.md` (section "For the AI's browser walk"); `.dstack.yml` holds what the workflow itself needs.
 
 Then run `/dx:doctor` in the project: it checks each item above (secrets by name only) and prints the fix for anything missing. Never paste a token into a chat; set secrets with `gh secret set <NAME>`, which reads it without echoing.
@@ -124,7 +124,7 @@ See [testing-layout.md](testing-layout.md) for spending fewer minutes in the fir
 
 ## 設定（每個 repo 一次）
 
-專案的 `.github/workflows/ai-issue.yml` 只有約 15 行：呼叫 dstack 的可重用 workflow（`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.7.0`、`secrets: inherit`），不用傳參數。專案設定放在 repo 根目錄的 **`.dstack.yml`**（見下）。邏輯全部在 dstack 裡。
+專案的 `.github/workflows/ai-issue.yml` 只有約 15 行：呼叫 dstack 的可重用 workflow（`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.7.1`、`secrets: inherit`），不用傳參數。專案設定放在 repo 根目錄的 **`.dstack.yml`**（見下）。邏輯全部在 dstack 裡。
 
 1. **Token**：本機跑 `claude setup-token`，把結果存成 repo secret `CLAUDE_CODE_OAUTH_TOKEN`，執行時就吃你的 Claude 訂閱額度。這個 token 綁在一個人的訂閱上，共用或團隊 repo 請改用 Claude Console 的 API key，存成 `ANTHROPIC_API_KEY`（可重用 workflow 會用存在的那一個）。
 2. **GitHub App**：在 repo 安裝 https://github.com/apps/claude 。
@@ -141,7 +141,7 @@ See [testing-layout.md](testing-layout.md) for spending fewer minutes in the fir
 
    verify job 從 **base** 分支讀 `.dstack.yml`，所以 PR 改不了自己的驗證方式。呼叫端 `with:` 的參數仍然有效，而且優先於檔案。
 5. **Runner**：預設用 GitHub 的 `ubuntu-latest`。私有 repo 分鐘數不夠時，可以改用 self-hosted runner（見下）。
-6. **dstack 版本**：`@` 後面的 tag（`@v0.7.0`）決定一切：workflow、playbook、hooks。想升級就改它；`/dx:doctor` 會告訴你有沒有新版。
+6. **dstack 版本**：`@` 後面的 tag（`@v0.7.1`）決定一切：workflow、playbook、hooks。想升級就改它；`/dx:doctor` 會告訴你有沒有新版。
 7. **專案提示**：測試掛鉤的長說明可以留在 `AGENTS.md`（「For the AI's browser walk」那段）；workflow 本身需要的放 `.dstack.yml`。
 
 最後在專案裡跑 `/dx:doctor`：它會逐項檢查上面的設定（secret 只看名字），缺什麼就印出補法。金鑰不要貼進聊天；用 `gh secret set <名稱>` 設定，輸入時不會顯示。

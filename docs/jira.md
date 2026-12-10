@@ -46,7 +46,7 @@ Do the GitHub side of [issue-to-pr.md](issue-to-pr.md#setup-once-per-repo) first
    ```
    The account needs Browse projects, Add comments and Link issues on the project.
 5. **GitHub token for Jira.** A fine-grained personal access token: this repository only, permission **Contents: Read and write** (needed for `repository_dispatch`). It must belong to a person with write access, not a bot: the Claude action refuses runs started by bots. Set an expiry and a reminder to renew it.
-6. **Automation rule "dstack: start"** (Project settings → Automation → Create rule):
+6. **Automation rule "dstack: start"** (Project settings → Automation → Create rule; newer sites: Space settings → Automation → Create flow → from scratch):
    - Trigger: **Field value changed**, field *Labels*.
    - Condition: **Issue fields condition**, *Labels* contains `ai-fix`.
    - Action: **Send web request**
@@ -57,6 +57,11 @@ Do the GitHub side of [issue-to-pr.md](issue-to-pr.md#setup-once-per-repo) first
        {"event_type": "jira-ticket", "client_payload": {"key": "{{issue.key}}"}}
        ```
      GitHub answers `204 No Content` when it works ("Validate your web request configuration" shows it).
+     - `401 Unauthorized`: the header value is wrong. It must be `Bearer ` (with the space) plus the token. A
+       Hidden header can't be edited: delete the row and add it again, validate without Hidden, then tick it.
+     - `403 Resource not accessible by personal access token`: the token has Contents *Read-only*. Edit the
+       token on GitHub (Contents: Read and write) and save; its value stays the same.
+     - `404`: the token does not include this repository, or the URL is wrong.
 7. **Automation rule "dstack: answer"**, so a reply to the AI's questions (or feedback on its PR) starts another run:
    - Trigger: **Work item commented** (Issue commented).
    - Conditions: *Labels* contains `ai-fix`; **Advanced compare condition** `{{comment.body}}` *does not contain* `[dstack]`.
@@ -117,7 +122,7 @@ dispatch 的 payload 只信任 ticket **key**，而且必須符合 `jira_project
    ```
    該帳號在專案上需要 Browse projects、Add comments、Link issues 權限。
 5. **給 Jira 用的 GitHub token。** Fine-grained personal access token：只限這個 repo，權限 **Contents: Read and write**（`repository_dispatch` 需要）。必須屬於有 write 權限的「人」，不能是 bot：Claude action 會拒絕 bot 觸發的執行。設定到期日並提醒自己更新。
-6. **Automation 規則「dstack: start」**（Project settings → Automation → Create rule）：
+6. **Automation 規則「dstack: start」**（Project settings → Automation → Create rule；新版介面：Space settings → Automation → Create flow → 從頭建立）：
    - Trigger：**Field value changed**，欄位 *Labels*。
    - Condition：**Issue fields condition**，*Labels* contains `ai-fix`。
    - Action：**Send web request**
@@ -128,6 +133,11 @@ dispatch 的 payload 只信任 ticket **key**，而且必須符合 `jira_project
        {"event_type": "jira-ticket", "client_payload": {"key": "{{issue.key}}"}}
        ```
      成功時 GitHub 回 `204 No Content`（用「Validate your web request configuration」可以看到）。
+     - `401 Unauthorized`：header 值錯了，必須是 `Bearer `（含空格）加 token。勾了 Hidden 的 header 不能編輯：
+       刪掉那列重新新增，先不勾 Hidden 驗證成功，再勾起來。
+     - `403 Resource not accessible by personal access token`：token 的 Contents 只有 *Read-only*。到 GitHub 編輯
+       token 改成 Read and write 後儲存，token 值不變。
+     - `404`：token 沒有包含這個 repo，或 URL 打錯。
 7. **Automation 規則「dstack: answer」**，讓回答 AI 的問題（或對 PR 的回饋）會啟動下一次執行：
    - Trigger：**Work item commented**（Issue commented）。
    - Conditions：*Labels* contains `ai-fix`；**Advanced compare condition** `{{comment.body}}` *does not contain* `[dstack]`。
