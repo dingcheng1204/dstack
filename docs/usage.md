@@ -51,7 +51,7 @@ Every skill is described the same way: **when to use it**, **how to call it**, *
 ```
 
 ```text
-/dx:ding-mode Split src/hooks/useFlights.ts into a data-access layer and a UI-state layer. Behavior must not change.
+/dx:ding-mode Split src/hooks/useTasks.ts into a data-access layer and a UI-state layer. Behavior must not change.
 ```
 
 ---
@@ -255,12 +255,12 @@ bash <skill-dir>/scripts/log.sh decisions.tsv build "use upsert, not insert" "we
 
 ## Milestones: milestone and dinxnai
 
-**When**: a feature needs outside setup (accounts, keys, DNS, payments, an email service). This is the general version of the m0/m1/m2 approach used in flight-price-notifier.
+**When**: a feature needs outside setup (accounts, keys, DNS, payments, an email service).
 
 **Files**
 
 ```text
-docs/milestones/m3-seat-alert/
+docs/milestones/m4-invites/
 ├── prerequisites.md   # accounts, key names (never values), env per environment, manual steps; anything the AI can check is ticked with evidence
 ├── plan.md            # the architect design + implementation units
 └── checklist.md       # acceptance items, each mapped to a verify-app journey or query, with evidence and ✅ / ❌
@@ -271,7 +271,7 @@ docs/milestones/m3-seat-alert/
 **New reusable services**: if this milestone integrates a service other projects will use too (a new email or payment provider, say), milestone suggests turning its prerequisites and checklist into a new skill set in dinxnai-skills.
 
 ```text
-/dx:ding-mode milestone m3-seat-alert: email users when a seat opens up. List the prerequisites first.
+/dx:ding-mode milestone m4-invites: invite a teammate by email. List the prerequisites first.
 ```
 
 ---
@@ -304,7 +304,7 @@ These two skills **don't need to be called by hand**. When a change touches the 
 
 See "First run in a project" in the README. In addition:
 
-- It adapts CI to the project's package manager: bun for `bun.lock`, pnpm for `pnpm-lock.yaml`, npm otherwise. flight-price-notifier uses bun.
+- It adapts CI to the project's package manager: bun for `bun.lock`, pnpm for `pnpm-lock.yaml`, npm otherwise.
 - If `noUncheckedIndexedAccess` produces too many errors, leave it off and list it as a follow-up. **Don't** sprinkle `!` everywhere.
 - Old `ecpay-*` copies in `.claude/skills/` can be deleted once dinxnai is installed (it asks first).
 - Branch protection is your call; it only gives you the command.
@@ -394,7 +394,7 @@ Adapted from pstack's official list of pitfalls:
 ```
 
 ```text
-/dx:ding-mode 把 src/hooks/useFlights.ts 拆成資料存取與畫面狀態兩層，行為不能變。
+/dx:ding-mode 把 src/hooks/useTasks.ts 拆成資料存取與畫面狀態兩層，行為不能變。
 ```
 
 ---
@@ -598,12 +598,12 @@ bash <skill-dir>/scripts/log.sh decisions.tsv build "改用 upsert，不用 inse
 
 ## 里程碑：milestone 與 dinxnai
 
-**什麼時候用**：功能需要外部設定（帳號、金鑰、DNS、金流、email 服務）。這是你在 flight-price-notifier 用過的 m0/m1/m2 寫法的通用版。
+**什麼時候用**：功能需要外部設定（帳號、金鑰、DNS、金流、email 服務）。
 
 **檔案**
 
 ```text
-docs/milestones/m3-seat-alert/
+docs/milestones/m4-invites/
 ├── prerequisites.md   # 帳號、金鑰名稱（不寫值）、各環境的 env、要手動做的事；AI 能檢查的就打勾並附證據
 ├── plan.md            # architect 的設計 + 實作單元
 └── checklist.md       # 驗收項目，每項對應一個 verify-app 流程或查詢，附證據與 ✅ / ❌
@@ -614,7 +614,7 @@ docs/milestones/m3-seat-alert/
 **新的可重用服務**：如果這次接的服務以後其他專案也會用（例如新的 email 或金流服務），milestone 會建議把它的 prerequisites 和 checklist 整理成 dinxnai-skills 裡的一組新 skill。
 
 ```text
-/dx:ding-mode milestone m3-seat-alert：有空位時寄信提醒。先列 prerequisites。
+/dx:ding-mode milestone m4-invites：用 email 邀請隊友。先列 prerequisites。
 ```
 
 ---
@@ -647,7 +647,7 @@ docs/milestones/m3-seat-alert/
 
 見 README 的「第一次在專案裡使用」。補充：
 
-- 會依專案用的套件管理工具改 CI：`bun.lock` 用 bun、`pnpm-lock.yaml` 用 pnpm，其他用 npm。flight-price-notifier 用的是 bun。
+- 會依專案用的套件管理工具改 CI：`bun.lock` 用 bun、`pnpm-lock.yaml` 用 pnpm，其他用 npm。
 - `noUncheckedIndexedAccess` 錯太多時先不開，列成 follow-up，**不要**到處補 `!`。
 - `.claude/skills/` 裡舊的 `ecpay-*` 複本，裝好 dinxnai 之後可以刪掉（它會先問你）。
 - branch protection 是你的決定，它只會給你指令。
