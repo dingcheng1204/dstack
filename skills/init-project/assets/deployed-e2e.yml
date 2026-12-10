@@ -1,4 +1,4 @@
-# Browser tests on the deployed site (dstack template, 0.6.0). Copy to .github/workflows/ if the app
+# Browser tests on the deployed site (dstack template, 0.8.0). Copy to .github/workflows/ if the app
 # deploys to Vercel previews; dstack's /dx:doctor suggests it, init-project does not add it by itself.
 #
 # Where the browser tests run (see dstack docs/testing-layout.md):
@@ -12,6 +12,10 @@
 # workflow file on the default branch. Protected previews need the repo secret
 # VERCEL_AUTOMATION_BYPASS_SECRET, and the test config must send it as `x-vercel-protection-bypass`.
 # The tests read the URL from E2E_BASE_URL (Playwright: `use.baseURL`).
+#
+# AI PRs (dstack 0.8.0+): set `e2e_workflow: deployed-e2e.yml` in .dstack.yml. dstack's verify job then skips
+# its own run of the suite, and the `report` job below tells the AI PR (label `tests-failed`, a comment) and
+# its Jira ticket when these tests fail. Needs the permissions on that job; secrets: inherit passes the Jira ones.
 
 name: Deployed site e2e
 
@@ -95,3 +99,18 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  # Results for AI PRs: label + comment on failure, and the Jira ticket. Does nothing for other commits.
+  report:
+    needs: e2e
+    if: always() && needs.e2e.result != 'skipped'
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    uses: dingcheng1204/dstack/.github/workflows/ai-test-report.yml@v0.8.0
+    with:
+      result: ${{ needs.e2e.result }}
+      sha: ${{ github.event.client_payload.git.sha || github.event.deployment.sha || inputs.sha }}
+      name: Browser tests on the deployed preview
+    secrets: inherit

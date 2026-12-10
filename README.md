@@ -31,7 +31,7 @@ flowchart LR
 
 ## Tickets to PRs, unattended
 
-dstack also works **while you are away from the keyboard**. A teammate (a user, QA, a PM) files a Jira ticket or a GitHub issue. When it gets the `ai-fix` label, GitHub Actions runs two agents one after the other: an **author** that writes the change, its tests and the evidence and opens a PR, and an independent, read-only **verifier** that reruns the browser tests, reviews the diff, uses the app in a real browser and posts screenshots. A plain-shell gate labels the PR `needs-human-check` when anything is missing. You read the evidence, open the preview and decide whether to merge.
+dstack also works **while you are away from the keyboard**. A teammate (a user, QA, a PM) files a Jira ticket or a GitHub issue. When it gets the `ai-fix` label, GitHub Actions runs two agents one after the other: an **author** that writes the change and its tests and opens a PR, and an independent, read-only **verifier** that reviews the diff and checks the change by hand: in a real browser for a web app, with `curl` for an API, by running the program for a CLI or desktop app. A plain-shell gate labels the PR `needs-human-check` when anything is missing. The project's end-to-end tests run **once**, where they mean the most (for a Vercel app: on the preview). You read the evidence, open the preview and decide whether to merge.
 
 ```mermaid
 flowchart TB
@@ -42,40 +42,40 @@ flowchart TB
     end
     JT -- "Jira Automation:<br/>POST …/dispatches {key}" --> CALL
     GI -- "GitHub event" --> CALL
-    CALL["② Project caller ai-issue.yml<br/>filters the event, one run per ticket,<br/>calls dstack@vX"]
-    subgraph AUTHOR["③ Author job · about 5 min"]
+    CALL["② Project caller ai-issue.yml<br/>one run per ticket, calls dstack@vX"]
+    subgraph AUTHOR["③ Author job · about 5 min · GitHub VM"]
         direction TB
         A1["check secrets, read .dstack.yml,<br/>fetch the ticket as untrusted data"]
-        A2["install deps + a real Chrome"]
         A3{"ticket clear?"}
-        A4["failing test first → change<br/>→ every CI check passes<br/>→ screenshots in the browser"]
-        A5["push ai/KEY-… and open the PR<br/>+ reply on the ticket"]
-        A1 --> A2 --> A3
+        A4["failing test first → change<br/>→ every CI check passes<br/>→ end-to-end specs for the change"]
+        A5["push ai/KEY-…, open the PR,<br/>reply on the ticket"]
+        A1 --> A3
         A3 -- yes --> A4 --> A5
         A3 -- no --> Q["questions on the ticket;<br/>the answer starts a new run"]
     end
     CALL --> AUTHOR
     AUTHOR --> PR(["④ PR  KEY: … by claude[bot]"])
-    PR --> CI["CI<br/>typecheck · lint · format · tests · build"]
-    PR --> VER["Vercel preview<br/>+ full browser suite on its URL"]
-    subgraph VERIFY["⑤ Verify job · about 8 min"]
+    PR --> CI["CI · GitHub VM<br/>fast checks: types, lint,<br/>format, unit tests, build"]
+    PR --> E2E["End-to-end tests · once<br/>Vercel app: on the preview URL<br/>(deployed-e2e.yml)<br/>other apps: app-e2e.yml or the verify job"]
+    subgraph VERIFY["⑤ Verify job · about 3–4 min · GitHub VM"]
         direction TB
-        V1["workflow runs the browser tests itself"]
         V2["read-only Claude: review the diff,<br/>does it match the ticket?"]
-        V3["builds the app locally, walks the<br/>PR's checklist, one screenshot each"]
-        V4["VERDICT approve / changes-requested<br/>+ summary with screenshots and cost"]
-        V1 --> V2 --> V3 --> V4
+        V3["check it by hand on localhost:<br/>web → browser + screenshots<br/>service → curl · cli/desktop → run it"]
+        V4["VERDICT approve / changes-requested<br/>+ summary with evidence and cost"]
+        V2 --> V3 --> V4
     end
     PR --> VERIFY
-    VERIFY --> GATE{"⑥ Gate (plain shell)<br/>tests failed? no verdict?<br/>changes requested? UI without screenshot?"}
+    VERIFY --> GATE{"⑥ Gate (plain shell)<br/>no verdict? changes requested?<br/>change without evidence?"}
     GATE -- "any yes" --> NH["label needs-human-check<br/>+ the reasons"]
     GATE -- "all no" --> OK["no label"]
+    E2E -- "fails on an AI PR" --> TF["label tests-failed<br/>+ comment + Jira"]
     NH --> YOU
     OK --> YOU
     CI --> YOU
-    VER --> YOU
+    E2E --> YOU
+    TF --> YOU
     YOU{"⑦ You: read the evidence,<br/>open the preview, merge"}
-    YOU -- "merge" --> PROD["main → Vercel production"]
+    YOU -- "merge" --> PROD["main → production"]
     YOU -- "change request on the ticket<br/>or @claude on the PR" --> RE["a new run on the same PR<br/>(back to ②)"]
 ```
 
@@ -83,13 +83,25 @@ flowchart TB
 
 1. **Ask.** In Jira, add the label `ai-fix` to a ticket: an Automation rule sends GitHub a web request carrying only the ticket key. In GitHub, add `ai-fix` to an issue or write `@claude` in a comment.
 2. **Start.** The project's ~20-line caller workflow decides whether the event is for dstack, keeps one run per ticket at a time, and calls dstack's reusable workflow at a pinned version.
-3. **Author job** (a fresh VM, about 5 minutes). It stops early if a secret is missing, reads the project settings in `.dstack.yml`, and fetches the ticket and its comments into a file treated as data, not instructions. Then Claude follows the `issue` playbook: unclear ticket → up to three questions on the ticket, and stop; otherwise a failing test first, the change, every check CI will run, a browser check with screenshots for anything visible, a push to its own `ai/<KEY>-…` branch, and a PR with the evidence. Its summary goes back on the ticket.
-4. **PR.** Because the PR comes from the Claude GitHub App, the project's own CI runs on it, and Vercel builds a preview that is browser-tested at its real URL. These run at the same time as step 5.
-5. **Verify job** (about 8 minutes). The workflow itself runs the browser tests, so the result can't be argued away. A second Claude that did not write the change, and cannot edit files, reviews the diff, checks it against the ticket, builds the app inside the runner, walks the PR's "verify on the preview" list in a real browser with one screenshot each, and posts `VERDICT: approve` or `changes-requested`. One summary comment shows both agents' screenshots, the test result and the estimated cost.
-6. **Gate.** A plain shell step labels the PR `needs-human-check`, with the reasons, if the tests failed, there is no verdict, the verdict asks for changes, or UI files changed without a screenshot. The verdict also goes back on the Jira ticket.
-7. **You.** Read the evidence, open the Vercel preview, merge. Want something changed? Comment on the ticket (or `@claude` on the PR): the next run pushes to the same PR. The AI never merges.
+3. **Author job** (a fresh GitHub-hosted VM, about 5 minutes). It stops early if a secret is missing, reads the project settings in `.dstack.yml`, and fetches the ticket and its comments into a file treated as data, not instructions. Then Claude follows the `issue` playbook: unclear ticket → up to three questions on the ticket, and stop; otherwise a failing test first, the change, every check CI will run, end-to-end specs for anything visible, a push to its own `ai/<KEY>-…` branch, and a PR with the evidence and a checklist for the verifier. It does not do the verifier's job (no screenshots as evidence); for a short effect it only writes down how to catch it. Its summary goes back on the ticket.
+4. **PR, CI and the end-to-end tests.** Because the PR comes from the Claude GitHub App, the project's CI runs on it. The end-to-end tests run once: in the project workflow named by `e2e_workflow` (for a Vercel app, `deployed-e2e.yml` tests the preview's real URL once Vercel has built it; for an exe, `app-e2e.yml` tests it on a Windows runner), or, without one, in the verify job. A failure on an AI PR adds the label `tests-failed` and tells the Jira ticket. All of this runs at the same time as step 5, which does not wait for it.
+5. **Verify job** (about 3–4 minutes when the tests run elsewhere). A second Claude that did not write the change, and cannot edit files, reviews the diff, checks it against the ticket, and checks the change by hand on `localhost` inside the runner, the way the app kind says (below). It posts `VERDICT: approve` or `changes-requested`. One summary comment shows the screenshots and evidence of both agents and the estimated cost.
+6. **Gate.** A plain shell step labels the PR `needs-human-check`, with the reasons, if there is no verdict, the verdict asks for changes, the end-to-end tests failed in this job, or files under `ui_paths` changed without evidence. The verdict also goes back on the Jira ticket.
+7. **You.** Read the evidence (verdict, CI, the end-to-end tests), open the preview yourself, merge. Want something changed? Comment on the Jira ticket, or `@claude` on the PR: the next run pushes to the same PR. The AI never merges.
 
-**Set up once per repo:** the full checklist from zero (GitHub, Vercel, Jira), in order, is **[docs/onboarding.md](docs/onboarding.md)**. In short, `/dx:init-project` adds the caller workflow and `.dstack.yml`, then `/dx:doctor` lists what is missing (Claude token, Claude GitHub App, label; for Jira, two secrets and two Automation rules). Details: [docs/issue-to-pr.md](docs/issue-to-pr.md) (GitHub issues), [docs/jira.md](docs/jira.md) (Jira). Every step of a real run, with timings: **[docs/how-it-works.md](docs/how-it-works.md)**.
+**Not a website?** `app_kind` in `.dstack.yml` tells the verifier how to check a change:
+
+| `app_kind` | The verifier checks it by | Evidence | End-to-end tests usually run in |
+|---|---|---|---|
+| `web` (default) | opening it in a real browser | screenshots | `deployed-e2e.yml` on the Vercel preview, or the verify job |
+| `service` (an API) | starting it (`serve`) and calling it with `curl` (`url`) | request and response | the verify job, or a project workflow |
+| `cli` | running `run_command` with arguments | command and output | the verify job |
+| `desktop` (an exe, a Mac app) | building and running `run_command` where the runner can | command output, screenshots saved by the project's UI tests | `app-e2e.yml` on `windows-latest` / `macos-latest` |
+| `library` | reading the tests that cover the change | tests | the verify job |
+
+Any test can save screenshots or logs into `$DSTACK_EVIDENCE_DIR`; dstack shows them on the PR.
+
+**Set up once per repo:** the full checklist from zero (GitHub, Vercel, Jira, other kinds of app), in order, is **[docs/onboarding.md](docs/onboarding.md)**. In short, `/dx:init-project` adds the caller workflow and `.dstack.yml`, then `/dx:doctor` checks what it can see (Claude token, label, the last AI run, which also shows whether the Claude GitHub App works; whether the end-to-end tests run once; for Jira, the settings, the two secrets by name and that the site answers). Jira's Automation rules can't be checked from there: press Validate in Jira. Details: [docs/issue-to-pr.md](docs/issue-to-pr.md) (GitHub issues), [docs/jira.md](docs/jira.md) (Jira), [docs/testing-layout.md](docs/testing-layout.md) (where tests run). Every step of a real run, with timings: **[docs/how-it-works.md](docs/how-it-works.md)**.
 
 ---
 
@@ -353,7 +365,8 @@ dstack/
 ├── docs/                    # usage, walkthrough, codex, design, onboarding, issue-to-pr, testing-layout, jira, how-it-works
 └── .github/workflows/
     ├── ci.yml               # skill lint + tests + actionlint
-    └── ai-issue.yml         # reusable issue -> AI PR workflow that projects call (0.4.0)
+    ├── ai-issue.yml         # reusable ticket -> AI PR workflow that projects call
+    └── ai-test-report.yml   # reusable: a project's own e2e workflow reports results on AI PRs (0.8.0)
 ```
 
 Working on dstack itself:
@@ -433,7 +446,7 @@ flowchart LR
 
 ## 從 ticket 到 PR，全自動
 
-dstack 也能在**你不在電腦前**時工作。隊友（使用者、QA、PM）開一張 Jira ticket 或 GitHub issue，加上 `ai-fix` label 後，GitHub Actions 會依序跑兩個 agent：**作者**寫程式、測試和證據並開 PR；另一個獨立、唯讀的**驗證者**重跑瀏覽器測試、審查 diff、在真的瀏覽器裡操作 App 並貼出截圖。有任何缺漏，純 shell 的關卡會把 PR 標成 `needs-human-check`。你看證據、開 preview、決定要不要合併。
+dstack 也能在**你不在電腦前**時工作。隊友（使用者、QA、PM）開一張 Jira ticket 或 GitHub issue，加上 `ai-fix` label 後，GitHub Actions 會依序跑兩個 agent：**作者**寫程式和測試並開 PR；另一個獨立、唯讀的**驗證者**審查 diff，並親手檢查改動：網頁 App 在真的瀏覽器裡操作，API 用 `curl` 呼叫，CLI 或桌面程式就實際執行。有任何缺漏，純 shell 的關卡會把 PR 標成 `needs-human-check`。專案的端對端測試**只跑一次**，跑在最有意義的地方（Vercel 的 App 就是跑在 preview 上）。你看證據、開 preview、決定要不要合併。
 
 ```mermaid
 flowchart TB
@@ -444,40 +457,40 @@ flowchart TB
     end
     JT -- "Jira Automation：<br/>POST …/dispatches {key}" --> CALL
     GI -- "GitHub 事件" --> CALL
-    CALL["② 專案的 caller ai-issue.yml<br/>過濾事件、同一張 ticket 一次一個執行、<br/>呼叫 dstack@vX"]
-    subgraph AUTHOR["③ 作者 job · 約 5 分鐘"]
+    CALL["② 專案的 caller ai-issue.yml<br/>同一張 ticket 一次一個執行、呼叫 dstack@vX"]
+    subgraph AUTHOR["③ 作者 job · 約 5 分鐘 · GitHub VM"]
         direction TB
         A1["檢查 secrets、讀 .dstack.yml、<br/>把 ticket 抓成不可信的資料"]
-        A2["安裝套件和真的 Chrome"]
         A3{"ticket 夠清楚？"}
-        A4["先寫失敗的測試 → 改程式<br/>→ CI 會跑的檢查全部通過<br/>→ 在瀏覽器裡截圖"]
-        A5["推 ai/KEY-… 分支、開 PR<br/>並回覆到 ticket"]
-        A1 --> A2 --> A3
+        A4["先寫失敗的測試 → 改程式<br/>→ CI 會跑的檢查全部通過<br/>→ 這次改動的端對端測試"]
+        A5["推 ai/KEY-… 分支、開 PR、<br/>回覆到 ticket"]
+        A1 --> A3
         A3 -- 是 --> A4 --> A5
         A3 -- 否 --> Q["在 ticket 上發問；<br/>回答後自動再跑"]
     end
     CALL --> AUTHOR
     AUTHOR --> PR(["④ PR  KEY: …  作者 claude[bot]"])
-    PR --> CI["CI<br/>型別 · lint · 格式 · 測試 · build"]
-    PR --> VER["Vercel preview<br/>+ 在 preview 網址跑完整瀏覽器測試"]
-    subgraph VERIFY["⑤ 驗證 job · 約 8 分鐘"]
+    PR --> CI["CI · GitHub VM<br/>快速檢查：型別、lint、<br/>格式、單元測試、build"]
+    PR --> E2E["端對端測試 · 只跑一次<br/>Vercel App：在 preview 網址上<br/>（deployed-e2e.yml）<br/>其他 App：app-e2e.yml 或驗證 job"]
+    subgraph VERIFY["⑤ 驗證 job · 約 3–4 分鐘 · GitHub VM"]
         direction TB
-        V1["workflow 自己跑瀏覽器測試"]
         V2["唯讀的 Claude：審查 diff，<br/>符不符合 ticket？"]
-        V3["在 runner 裡 build App，照 PR 的清單<br/>逐項操作，各截一張圖"]
-        V4["VERDICT approve／changes-requested<br/>+ 附截圖和費用的摘要"]
-        V1 --> V2 --> V3 --> V4
+        V3["在 localhost 上親手檢查：<br/>web → 瀏覽器 + 截圖<br/>service → curl · cli/desktop → 執行"]
+        V4["VERDICT approve／changes-requested<br/>+ 附證據和費用的摘要"]
+        V2 --> V3 --> V4
     end
     PR --> VERIFY
-    VERIFY --> GATE{"⑥ 關卡（純 shell）<br/>測試失敗？沒有結論？<br/>要求修改？改了 UI 沒截圖？"}
+    VERIFY --> GATE{"⑥ 關卡（純 shell）<br/>沒有結論？要求修改？<br/>改了東西卻沒證據？"}
     GATE -- "任一個是" --> NH["加上 needs-human-check<br/>並說明原因"]
     GATE -- "全部否" --> OK["不加 label"]
+    E2E -- "AI 的 PR 測試失敗" --> TF["加上 tests-failed<br/>+ 留言 + Jira"]
     NH --> YOU
     OK --> YOU
     CI --> YOU
-    VER --> YOU
+    E2E --> YOU
+    TF --> YOU
     YOU{"⑦ 你：看證據、<br/>開 preview、合併"}
-    YOU -- "合併" --> PROD["main → Vercel 正式站"]
+    YOU -- "合併" --> PROD["main → 正式站"]
     YOU -- "在 ticket 留言要求修改<br/>或在 PR 留言 @claude" --> RE["同一張 PR 再跑一次<br/>（回到 ②）"]
 ```
 
@@ -485,13 +498,25 @@ flowchart TB
 
 1. **提出需求。** 在 Jira 的 ticket 加上 `ai-fix` label：Automation 規則送一個 web request 給 GitHub，裡面只有 ticket 的 key。在 GitHub 則是對 issue 加上 `ai-fix`，或在留言寫 `@claude`。
 2. **啟動。** 專案裡約 20 行的 caller workflow 判斷這個事件要不要交給 dstack，同一張 ticket 一次只跑一個，再呼叫指定版本的 dstack 可重用 workflow。
-3. **作者 job**（全新的 VM，約 5 分鐘）。缺 secret 就提早停下；讀 `.dstack.yml` 的專案設定；把 ticket 和留言抓成一個檔案，當作資料而不是指令。接著 Claude 照 `issue` playbook 做：ticket 不清楚 → 在 ticket 上問最多三個問題，然後停；清楚的話，先寫會失敗的測試、再改程式、跑過 CI 會跑的每項檢查、看得到的改動在瀏覽器裡截圖、推到自己的 `ai/<KEY>-…` 分支，開一張附證據的 PR。摘要會貼回 ticket。
-4. **PR。** PR 是由 Claude GitHub App 開的，所以專案自己的 CI 會跑；Vercel 也會建 preview，並在真的網址上跑瀏覽器測試。這些和第 5 步同時進行。
-5. **驗證 job**（約 8 分鐘）。瀏覽器測試由 workflow 自己跑，結果 AI 沒辦法自圓其說。另一個沒寫這份程式、也不能改檔案的 Claude 審查 diff、對照 ticket、在 runner 裡 build App、照 PR 的「verify on the preview」清單在真的瀏覽器裡逐項操作並各截一張圖，最後貼出 `VERDICT: approve` 或 `changes-requested`。一則摘要留言會列出兩個 agent 的截圖、測試結果和估計費用。
-6. **關卡。** 純 shell 的步驟：測試失敗、沒有結論、結論要求修改、或改了 UI 卻沒截圖，就把 PR 標成 `needs-human-check` 並寫出原因。結論也會貼回 Jira ticket。
-7. **你。** 看證據、打開 Vercel preview、合併。想改什麼就在 ticket 留言（或在 PR 留言 `@claude`），下一次執行會推到同一張 PR。AI 永遠不會自己合併。
+3. **作者 job**（GitHub 提供的全新 VM，約 5 分鐘）。缺 secret 就提早停下；讀 `.dstack.yml` 的專案設定；把 ticket 和留言抓成一個檔案，當作資料而不是指令。接著 Claude 照 `issue` playbook 做：ticket 不清楚 → 在 ticket 上問最多三個問題，然後停；清楚的話，先寫會失敗的測試、再改程式、跑過 CI 會跑的每項檢查、看得到的改動要有端對端測試，推到自己的 `ai/<KEY>-…` 分支，開一張附證據和驗收清單的 PR。它不做驗證者的工作（不自己截圖當證據）；遇到短暫特效，只負責寫下怎麼拍到。摘要會貼回 ticket。
+4. **PR、CI 和端對端測試。** PR 是由 Claude GitHub App 開的，所以專案自己的 CI 會跑。端對端測試只跑一次：跑在 `e2e_workflow` 指定的專案 workflow 裡（Vercel 的 App 由 `deployed-e2e.yml` 在 Vercel 建好 preview 後測它的真實網址；exe 由 `app-e2e.yml` 在 Windows runner 上測），沒有設定的話就由驗證 job 跑。AI 的 PR 測試失敗時，會加上 `tests-failed` label 並通知 Jira ticket。這些和第 5 步同時進行，第 5 步不會等它們。
+5. **驗證 job**（測試在別處跑的話約 3～4 分鐘）。另一個沒寫這份程式、也不能改檔案的 Claude 審查 diff、對照 ticket，並在 runner 裡的 `localhost` 上依 App 類型（見下表）親手檢查改動，最後貼出 `VERDICT: approve` 或 `changes-requested`。一則摘要留言會列出兩個 agent 的截圖和證據，以及估計費用。
+6. **關卡。** 純 shell 的步驟：沒有結論、結論要求修改、端對端測試在這個 job 裡失敗、或 `ui_paths` 底下的檔案有改卻沒證據，就把 PR 標成 `needs-human-check` 並寫出原因。結論也會貼回 Jira ticket。
+7. **你。** 看證據（結論、CI、端對端測試）、自己打開 preview、合併。想改什麼就在 Jira ticket 留言，或在 PR 留言 `@claude`，下一次執行會推到同一張 PR。AI 永遠不會自己合併。
 
-**每個 repo 設定一次：** 從零開始的完整清單（GitHub、Vercel、Jira），照順序做：**[docs/onboarding.md](docs/onboarding.md#繁體中文)**。簡單來說，`/dx:init-project` 會加上 caller workflow 和 `.dstack.yml`，再用 `/dx:doctor` 列出還缺什麼（Claude token、Claude GitHub App、label；Jira 還要兩個 secret 和兩條 Automation 規則）。細節：[docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)（GitHub issue）、[docs/jira.md](docs/jira.md#繁體中文)（Jira）。一次真實執行的每個步驟和耗時：**[docs/how-it-works.md](docs/how-it-works.md#繁體中文)**。
+**不是網站？** `.dstack.yml` 的 `app_kind` 告訴驗證者怎麼檢查改動：
+
+| `app_kind` | 驗證者怎麼檢查 | 證據 | 端對端測試通常跑在 |
+|---|---|---|---|
+| `web`（預設） | 在真的瀏覽器裡操作 | 截圖 | Vercel preview 上的 `deployed-e2e.yml`，或驗證 job |
+| `service`（API） | 啟動它（`serve`），用 `curl` 呼叫（`url`） | 請求和回應 | 驗證 job，或專案的 workflow |
+| `cli` | 帶參數執行 `run_command` | 指令和輸出 | 驗證 job |
+| `desktop`（exe、Mac App） | 在 runner 能執行的範圍內 build 並執行 `run_command` | 指令輸出、專案 UI 測試存下的截圖 | `windows-latest`／`macos-latest` 上的 `app-e2e.yml` |
+| `library` | 看涵蓋這次改動的測試 | 測試 | 驗證 job |
+
+任何測試都可以把截圖或 log 存進 `$DSTACK_EVIDENCE_DIR`，dstack 會把它們放到 PR 上。
+
+**每個 repo 設定一次：** 從零開始的完整清單（GitHub、Vercel、Jira、其他類型的 App），照順序做：**[docs/onboarding.md](docs/onboarding.md#繁體中文)**。簡單來說，`/dx:init-project` 會加上 caller workflow 和 `.dstack.yml`，再用 `/dx:doctor` 檢查它看得到的部分（Claude token、label、上一次 AI 執行，從這裡也看得出 Claude GitHub App 有沒有裝好；端對端測試是不是只跑一次；Jira 的設定、兩個 secret 的名稱、site 能不能連上）。Jira 的 Automation 規則它檢查不到，要在 Jira 按 Validate。細節：[docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)（GitHub issue）、[docs/jira.md](docs/jira.md#繁體中文)（Jira）、[docs/testing-layout.md](docs/testing-layout.md#繁體中文)（測試在哪裡跑）。一次真實執行的每個步驟和耗時：**[docs/how-it-works.md](docs/how-it-works.md#繁體中文)**。
 
 ---
 
@@ -755,7 +780,8 @@ dstack/
 ├── docs/                    # usage、walkthrough、codex、design、onboarding、issue-to-pr、testing-layout、jira、how-it-works
 └── .github/workflows/
     ├── ci.yml               # skill lint + 測試 + actionlint
-    └── ai-issue.yml         # 專案呼叫的可重用 issue -> AI PR workflow（0.4.0）
+    ├── ai-issue.yml         # 專案呼叫的可重用 ticket -> AI PR workflow
+    └── ai-test-report.yml   # 可重用：專案自己的 e2e workflow 把結果回報到 AI 的 PR（0.8.0）
 ```
 
 開發 dstack 本身：
