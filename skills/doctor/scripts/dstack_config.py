@@ -30,6 +30,9 @@ DEFAULTS: dict[str, str] = {
     "author_model": "",  # empty = the action's default model
     "verify_model": "",
     "hints": "",  # free text for both agents (prefer AGENTS.md)
+    "tracker": "github",  # where tickets live: github (issues) or jira
+    "jira_base_url": "",  # https://your-site.atlassian.net (tracker: jira)
+    "jira_project": "",  # Jira project key such as PROJ; tickets of other projects are refused
 }
 DESCRIPTIONS = {
     "node_version": "Node.js version when node_version_file is empty",
@@ -43,6 +46,9 @@ DESCRIPTIONS = {
     "author_model": "model for the author agent",
     "verify_model": "model for the verifier agent",
     "hints": "extra instructions for both agents",
+    "tracker": "ticket tracker: github or jira",
+    "jira_base_url": "Jira site, such as https://your-site.atlassian.net",
+    "jira_project": "Jira project key, such as PROJ",
 }
 
 _KEY = re.compile(r"^([a-z_][a-z0-9_]*):(?:\s+(.*))?$")
@@ -124,6 +130,18 @@ def resolve(config: dict[str, str], overrides: dict[str, str]) -> dict[str, str]
     return out
 
 
+def validate(cfg: dict[str, str]) -> None:
+    """Values that would make the workflow do the wrong thing. Raises ConfigError."""
+    if cfg["tracker"] not in ("github", "jira"):
+        raise ConfigError(f"tracker must be github or jira, not `{cfg['tracker']}`")
+    if cfg["jira_project"] and not re.fullmatch(r"[A-Z][A-Z0-9_]{0,19}", cfg["jira_project"]):
+        raise ConfigError(f"jira_project must be a project key such as PROJ, not `{cfg['jira_project']}`")
+    if cfg["jira_base_url"] and not re.fullmatch(r"https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?", cfg["jira_base_url"]):
+        raise ConfigError("jira_base_url must be an https:// URL such as https://your-site.atlassian.net")
+    if cfg["tracker"] == "jira" and not cfg["jira_base_url"]:
+        raise ConfigError("tracker: jira needs jira_base_url")
+
+
 def hints_text(cfg: dict[str, str]) -> str:
     parts = []
     if cfg["serve"] or cfg["url"]:
@@ -143,7 +161,9 @@ def hints_text(cfg: dict[str, str]) -> str:
 def load(path: Path, overrides: dict[str, str] | None = None) -> tuple[dict[str, str], list[str]]:
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
     values, unknown = parse(text)
-    return resolve(values, overrides or {}), unknown
+    cfg = resolve(values, overrides or {})
+    validate(cfg)
+    return cfg, unknown
 
 
 def _github_output(cfg: dict[str, str]) -> str:

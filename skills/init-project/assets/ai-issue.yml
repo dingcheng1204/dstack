@@ -11,6 +11,8 @@ name: AI issue
 #   2. Install the Claude GitHub App on the repo: https://github.com/apps/claude
 #   3. `gh label create ai-fix --color 7057ff --description "Let the AI try this"`
 # Project settings (Node version, visible paths, how to serve the app, models, hints) live in .dstack.yml.
+# Jira instead of GitHub issues: `tracker: jira` in .dstack.yml, a Jira Automation rule that sends a
+# `jira-ticket` repository_dispatch, and the JIRA_EMAIL + JIRA_API_TOKEN secrets (dstack docs/jira.md).
 # No production secrets reach these jobs: they cannot touch production.
 
 on:
@@ -20,6 +22,8 @@ on:
     types: [created]
   pull_request_review_comment:
     types: [created]
+  repository_dispatch:
+    types: [jira-ticket]
 
 jobs:
   dstack:
@@ -28,12 +32,13 @@ jobs:
     # `ai-fix` run can't be cancelled by a sibling event.
     if: |
       (github.event_name == 'issues' && github.event.label.name == 'ai-fix') ||
-      (github.event_name != 'issues' && contains(github.event.comment.body, '@claude') &&
-       github.event.comment.user.type != 'Bot')
+      (github.event_name == 'repository_dispatch' && github.event.action == 'jira-ticket') ||
+      (github.event_name != 'issues' && github.event_name != 'repository_dispatch' &&
+       contains(github.event.comment.body, '@claude') && github.event.comment.user.type != 'Bot')
     concurrency:
-      group: ai-issue-${{ github.event.issue.number || github.event.pull_request.number }}
+      group: ai-issue-${{ github.event.client_payload.key || github.event.issue.number || github.event.pull_request.number }}
       cancel-in-progress: false
-    uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.6.0
+    uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.7.0
     secrets: inherit
     permissions:
       contents: write
