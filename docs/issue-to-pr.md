@@ -6,17 +6,19 @@ Anyone on the team (a user, QA, a PM) files a GitHub issue. When a person with w
 
 ```mermaid
 flowchart LR
-    I[Issue from a form] --> L{"Someone adds<br/>ai-fix"}
-    L --> A["GitHub Actions<br/>claude-code-action"]
-    A --> P["issue playbook<br/>gate -> bug-fix / feature"]
-    P -- not ready --> Q[Questions on the issue]
-    P --> D["PR<br/>evidence"]
+    I["GitHub issue<br/>(form)"] --> L{"ai-fix label<br/>or @claude"}
+    JT["Jira ticket"] -- "Automation<br/>web request" --> L
+    L --> A["GitHub Actions<br/>author agent<br/>issue playbook"]
+    A -- not ready --> Q["Questions<br/>on the ticket"]
+    A --> D["PR + evidence"]
     D --> V["verify job<br/>browser tests + read-only reviewer<br/>+ browser walk with screenshots"]
     V --> G{"gate"}
     G -- all clear --> H{"You check the preview<br/>and merge"}
     G -- "needs-human-check<br/>(says why)" --> H
-    H -- "@claude change X" --> A
+    H -- "@claude change X<br/>or a Jira comment" --> A
 ```
+
+**Every step of a real run, with timings and what each GitHub Actions step does: [how-it-works.md](how-it-works.md).**
 
 ## The verify job (0.3.2)
 
@@ -101,6 +103,8 @@ See [testing-layout.md](testing-layout.md) for spending fewer minutes in the fir
 # 繁體中文
 
 團隊裡任何人（使用者、QA、PM）都可以開 GitHub issue。有 write 權限的人加上 `ai-fix` label 後，Claude Code 會在 GitHub Actions 裡照 dstack 的 `issue` playbook 做（先把關、檢查和現有行為的衝突、先寫失敗的測試、看得到的改動要用瀏覽器檢查、必做審查），推一個 `ai/` branch，並開一張會關閉這張 issue 的 **PR**。你看證據、到 preview 確認，再決定是否合併。這就是 [design.md](design.md) 信任曲線的 L3。ticket 放在 Jira 的話，見 [jira.md](jira.md#繁體中文)。
+
+**一次真實執行的每個步驟、耗時，以及 GitHub Actions 每一步在做什麼：[how-it-works.md](how-it-works.md#繁體中文)。**
 
 ## 驗證 job（0.3.2）
 

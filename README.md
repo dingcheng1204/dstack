@@ -35,6 +35,7 @@ flowchart LR
 - [First run in a project](#first-run-in-a-project)
 - [Skills](#skills)
 - [Everyday use](#everyday-use)
+- [Tickets to PRs, unattended](#tickets-to-prs-unattended)
 - [Codex integration](#codex-integration)
 - [Hooks: automatic guardrails](#hooks-automatic-guardrails)
 - [Saving usage](#saving-usage)
@@ -166,7 +167,7 @@ Full descriptions and examples are in [docs/usage.md](docs/usage.md).
 - `dx:scout`: Haiku, read-only. Finds files and writes summaries so the main conversation stays small.
 - `dx:reviewer`: read-only fallback reviewer for when Codex is unavailable. Its results are labeled "same-family review".
 
-**ding-mode's eight playbooks**: `investigation` (read-only questions), `bug-fix` (reproduce first), `feature` (shape first), `refactor` (pin behavior first), `milestone` (milestones with outside setup), `overnight` (runs while you're away, keeps a decision log, never merges), `issue` (runs in GitHub Actions when a teammate's issue gets the `ai-fix` label, ends in a PR), `verify-pr` (a separate read-only run that reviews and browser-checks that PR and comments a VERDICT; see [docs/issue-to-pr.md](docs/issue-to-pr.md)).
+**ding-mode's eight playbooks**: `investigation` (read-only questions), `bug-fix` (reproduce first), `feature` (shape first), `refactor` (pin behavior first), `milestone` (milestones with outside setup), `overnight` (runs while you're away, keeps a decision log, never merges), `issue` (runs in GitHub Actions when a teammate's GitHub issue or Jira ticket gets the `ai-fix` label, ends in a PR), `verify-pr` (a separate read-only run that reviews and browser-checks that PR and comments a VERDICT; see [docs/issue-to-pr.md](docs/issue-to-pr.md)).
 
 ---
 
@@ -223,6 +224,26 @@ The AI decides reversible things on its own. It always stops for the following, 
 - Overnight decision log: `decisions.tsv`, committed only for large pieces of work.
 
 ---
+
+## Tickets to PRs, unattended
+
+dstack also runs **without you at the keyboard**. A teammate files a Jira ticket or a GitHub issue; when it gets the `ai-fix` label, GitHub Actions runs two agents: an **author** that writes the change, its tests and the evidence and opens a PR, and an independent, read-only **verifier** that reruns the browser tests, reviews the diff, walks the app in a real browser and posts screenshots. A plain-shell gate labels the PR `needs-human-check` when anything is missing. You read the evidence, open the preview and merge.
+
+```mermaid
+flowchart LR
+    T["Jira ticket or GitHub issue<br/>+ label ai-fix"] -- "Jira Automation web request<br/>or GitHub event" --> A["GitHub Actions<br/>author agent<br/>code + tests + checks"]
+    A -- unclear --> Q["questions<br/>on the ticket"]
+    Q -- answer --> A
+    A --> P(["PR ai/KEY-…"])
+    P --> V["verifier agent<br/>browser tests, review,<br/>screenshots"]
+    P --> C["CI + Vercel preview<br/>+ preview browser tests"]
+    V --> G{"gate"}
+    G --> H{"You merge"}
+    C --> H
+    H -- "change request" --> A
+```
+
+Every step of a real run, with timings: **[docs/how-it-works.md](docs/how-it-works.md)**. Setup: [docs/issue-to-pr.md](docs/issue-to-pr.md) (GitHub issues), [docs/jira.md](docs/jira.md) (Jira).
 
 ## Codex integration
 
@@ -294,7 +315,7 @@ dstack/
 ├── hooks/                   # hooks.json + scripts/*.py
 ├── scripts/                 # install-codex.sh, init-project.sh, check_skills.py
 ├── tests/                   # tests for hooks and scripts
-├── docs/                    # usage, codex, design, dinxnai-skills, issue-to-pr, testing-layout, jira
+├── docs/                    # usage, codex, design, dinxnai-skills, issue-to-pr, testing-layout, jira, how-it-works
 └── .github/workflows/
     ├── ci.yml               # skill lint + tests + actionlint
     └── ai-issue.yml         # reusable issue -> AI PR workflow that projects call (0.4.0)
@@ -331,6 +352,7 @@ Each doc has an English version first and the Traditional Chinese version after 
 
 - [docs/walkthrough.md](docs/walkthrough.md): real scenarios step by step (install, first run in a project, adding a feature, fixing a bug)
 - [docs/usage.md](docs/usage.md): detailed usage and examples for every skill and playbook
+- [docs/how-it-works.md](docs/how-it-works.md): one ticket from start to merge, every GitHub Actions step explained (a real Jira run)
 - [docs/issue-to-pr.md](docs/issue-to-pr.md): teammates file issues, the `ai-fix` label turns them into ready-to-open PRs
 - [docs/testing-layout.md](docs/testing-layout.md): where CI, preview and production tests run, and why only once
 - [docs/jira.md](docs/jira.md): the same flow from Jira tickets (Automation rule → PR → verdict back on the ticket)
@@ -381,6 +403,7 @@ flowchart LR
 - [第一次在專案裡使用](#第一次在專案裡使用)
 - [Skill 一覽](#skill-一覽)
 - [日常用法](#日常用法)
+- [從 ticket 到 PR，全自動](#從-ticket-到-pr全自動)
 - [Codex 整合](#codex-整合)
 - [Hooks：自動防呆](#hooks自動防呆)
 - [省用量](#省用量)
@@ -512,7 +535,7 @@ git clone https://github.com/dingcheng1204/dinxnai-skills ~/code/dinxnai-skills 
 - `dx:scout`：Haiku，唯讀，負責找檔案與寫摘要，省主對話的用量。
 - `dx:reviewer`：Codex 不能用時的備用審查者，唯讀，結果會標成「同家族審查」。
 
-**ding-mode 的 8 本 playbook**：`investigation`（唯讀問答）、`bug-fix`（先重現）、`feature`（先定形狀）、`refactor`（先鎖住行為）、`milestone`（有外部設定的里程碑）、`overnight`（你不在時跑，有決策紀錄，不合併）、`issue`（隊友的 issue 被加上 `ai-fix` label 時在 GitHub Actions 裡跑，結果是一張 PR）、`verify-pr`（另一個唯讀的執行，審查並用瀏覽器檢查那張 PR，留言給出 VERDICT；見 [docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)）。
+**ding-mode 的 8 本 playbook**：`investigation`（唯讀問答）、`bug-fix`（先重現）、`feature`（先定形狀）、`refactor`（先鎖住行為）、`milestone`（有外部設定的里程碑）、`overnight`（你不在時跑，有決策紀錄，不合併）、`issue`（隊友的 GitHub issue 或 Jira ticket 被加上 `ai-fix` label 時在 GitHub Actions 裡跑，結果是一張 PR）、`verify-pr`（另一個唯讀的執行，審查並用瀏覽器檢查那張 PR，留言給出 VERDICT；見 [docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)）。
 
 ---
 
@@ -569,6 +592,26 @@ AI 可以自己決定可逆的事。以下這些一定會停下來問你，hook 
 - 過夜決策紀錄：`decisions.tsv`，工作夠大時才 commit。
 
 ---
+
+## 從 ticket 到 PR，全自動
+
+dstack 也能在**你不在電腦前**時工作。隊友開一張 Jira ticket 或 GitHub issue，加上 `ai-fix` label 後，GitHub Actions 會跑兩個 agent：**作者**寫程式、測試和證據並開 PR；另一個獨立、唯讀的**驗證者**重跑瀏覽器測試、審查 diff、在真的瀏覽器裡操作 App 並貼出截圖。有任何缺漏，純 shell 的關卡會把 PR 標成 `needs-human-check`。你看證據、開 preview、決定合併。
+
+```mermaid
+flowchart LR
+    T["Jira ticket 或 GitHub issue<br/>加上 label ai-fix"] -- "Jira Automation web request<br/>或 GitHub 事件" --> A["GitHub Actions<br/>作者 agent<br/>程式 + 測試 + 檢查"]
+    A -- 不清楚 --> Q["在 ticket 上發問"]
+    Q -- 回答 --> A
+    A --> P(["PR ai/KEY-…"])
+    P --> V["驗證 agent<br/>瀏覽器測試、審查、<br/>截圖"]
+    P --> C["CI + Vercel preview<br/>+ preview 瀏覽器測試"]
+    V --> G{"關卡"}
+    G --> H{"你合併"}
+    C --> H
+    H -- "要求修改" --> A
+```
+
+一次真實執行的每個步驟和耗時：**[docs/how-it-works.md](docs/how-it-works.md#繁體中文)**。設定：[docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)（GitHub issue）、[docs/jira.md](docs/jira.md#繁體中文)（Jira）。
 
 ## Codex 整合
 
@@ -640,7 +683,7 @@ dstack/
 ├── hooks/                   # hooks.json + scripts/*.py
 ├── scripts/                 # install-codex.sh、init-project.sh、check_skills.py
 ├── tests/                   # hook 與腳本的測試
-├── docs/                    # usage、codex、design、dinxnai-skills、issue-to-pr、testing-layout、jira
+├── docs/                    # usage、codex、design、dinxnai-skills、issue-to-pr、testing-layout、jira、how-it-works
 └── .github/workflows/
     ├── ci.yml               # skill lint + 測試 + actionlint
     └── ai-issue.yml         # 專案呼叫的可重用 issue -> AI PR workflow（0.4.0）
@@ -675,6 +718,7 @@ claude plugin validate .                  # Claude Code 官方檢查
 
 - [docs/walkthrough.md](docs/walkthrough.md)：真實情境逐步示範（安裝、第一次進專案、加新功能、修 bug）
 - [docs/usage.md](docs/usage.md)：每個 skill 與 playbook 的詳細用法和範例
+- [docs/how-it-works.md](docs/how-it-works.md#繁體中文)：一張 ticket 從開始到合併，GitHub Actions 每個步驟的說明（真實的 Jira 執行）
 - [docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)：隊友開 issue，加上 `ai-fix` label 就變成審查過的 PR
 - [docs/testing-layout.md](docs/testing-layout.md#繁體中文)：CI、preview、正式站各跑什麼測試，為什麼只跑一次
 - [docs/jira.md](docs/jira.md#繁體中文)：從 Jira ticket 走同一套流程（Automation 規則 → PR → 結果回到 ticket）
