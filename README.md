@@ -55,15 +55,13 @@ Run in Claude Code:
 ```text
 /plugin marketplace add dingcheng1204/dstack
 /plugin install dx@dstack
-/plugin install dinxnai@dstack
 ```
 
 | Plugin | Contents | Install when |
 |---|---|---|
 | `dx` | dstack itself: 19 skills, 2 subagents, 3 hooks | On every dev machine |
-| `dinxnai` | ECPay payments and custom-domain skill sets from [dinxnai-skills](https://github.com/dingcheng1204/dinxnai-skills) | When a project needs payments or a custom domain |
 
-After installing, skill commands carry a prefix: `/dx:ding-mode`, `/dinxnai:ecpay-checklist`. Claude Code does not auto-update third-party marketplaces by default; to turn it on, open `/plugin` → Marketplaces → `dstack` → Enable auto-update.
+After installing, skill commands carry the `dx` prefix: `/dx:ding-mode`, `/dx:ship`. Claude Code does not auto-update third-party marketplaces by default; to turn it on, open `/plugin` → Marketplaces → `dstack` → Enable auto-update.
 
 Requirements: Claude Code, `python3` (used by the hooks; preinstalled on Ubuntu), `gh` (for PRs), Node 18+ (for MCP servers).
 
@@ -73,11 +71,9 @@ Codex reads skills from `~/.agents/skills/`. Clone the repo and run the installe
 
 ```bash
 git clone https://github.com/dingcheng1204/dstack ~/code/dstack
-git clone https://github.com/dingcheng1204/dinxnai-skills ~/code/dinxnai-skills   # optional
 ~/code/dstack/scripts/install-codex.sh --agents-md
 ```
 
-- If both repos sit side by side, the installer links dinxnai-skills too; otherwise pass `--dinxnai <path>`.
 - `--agents-md` adds a short dstack section to `~/.codex/AGENTS.md` (only once).
 - Restart Codex afterwards. In Codex, call skills as `$ding-mode`, `$handoff` and so on.
 
@@ -192,11 +188,6 @@ Full descriptions and examples are in [docs/usage.md](docs/usage.md).
 # Milestone with outside setup
 /dx:ding-mode milestone m3-seat-alert: email when a seat opens up. List the prerequisites first; I'll set the keys myself.
 
-# Payments (needs the dinxnai plugin)
-/dinxnai:ecpay-prerequisites
-/dinxnai:ecpay-integration
-/dinxnai:ecpay-checklist
-
 # Open the PR (payment-related, so run an adversarial review)
 /dx:ship This touches payments. Use adversarial cross-review, focusing on double charges and webhook signature checks.
 
@@ -277,7 +268,7 @@ To turn all hooks off temporarily: `DSTACK_GUARD_OFF=1 claude`.
 
 ## Saving usage
 
-- **Always-on cost**: `dx` adds about 1.6k tokens to every session (only skill names and descriptions stay loaded); `dinxnai` adds about 1k. Disable `dinxnai` in `/plugin` when you don't need payments or domains.
+- **Always-on cost**: `dx` adds about 1.6k tokens to every session (only skill names and descriptions stay loaded).
 - **Send bulk reading to `dx:scout`** (Haiku) and keep only summaries in the main conversation.
 - **Use `/clear` between tasks** and keep AGENTS.md under about 120 lines.
 - **Let Codex do reviews** so Claude's allowance goes to implementation.
@@ -307,7 +298,7 @@ cd ~/code/dstack && git pull                      # symlinks point at the new ve
 dstack/
 ├── .claude-plugin/
 │   ├── plugin.json          # plugin "dx"
-│   └── marketplace.json     # lists dx (this repo) and dinxnai (the dinxnai-skills repo)
+│   └── marketplace.json     # the `dstack` marketplace for /plugin install
 ├── skills/                  # 19 skills (agentskills standard, shared by Claude Code and Codex)
 │   ├── ding-mode/           # SKILL.md + playbooks/ + references/principles.md
 │   └── ...
@@ -315,7 +306,7 @@ dstack/
 ├── hooks/                   # hooks.json + scripts/*.py
 ├── scripts/                 # install-codex.sh, init-project.sh, check_skills.py
 ├── tests/                   # tests for hooks and scripts
-├── docs/                    # usage, codex, design, dinxnai-skills, issue-to-pr, testing-layout, jira, how-it-works
+├── docs/                    # usage, walkthrough, codex, design, issue-to-pr, testing-layout, jira, how-it-works
 └── .github/workflows/
     ├── ci.yml               # skill lint + tests + actionlint
     └── ai-issue.yml         # reusable issue -> AI PR workflow that projects call (0.4.0)
@@ -342,7 +333,6 @@ Each SKILL.md body stays under 160 lines; details go in that skill's own `refere
 | `cross-review` can't find Codex | Install Codex CLI and run `codex login`, or install codex-plugin-cc; until then it falls back to `dx:reviewer` |
 | A hook blocked something by mistake | Read the reason in the message; if you really mean it, set `DSTACK_GUARD_OFF=1` or run the command yourself in a terminal |
 | The post-edit check is slow | It only lints the one edited file; if you turned on `DSTACK_TSC=1`, turn it off |
-| Installing `dinxnai` fails | See [docs/dinxnai-skills.md](docs/dinxnai-skills.md); you can add a `plugin.json` to dinxnai-skills |
 
 ---
 
@@ -358,7 +348,6 @@ Each doc has an English version first and the Traditional Chinese version after 
 - [docs/jira.md](docs/jira.md): the same flow from Jira tickets (Automation rule → PR → verdict back on the ticket)
 - [docs/codex.md](docs/codex.md): splitting work between Claude Code and Codex, handoffs, usage
 - [docs/design.md](docs/design.md): design principles, and what was kept, simplified or dropped from pstack
-- [docs/dinxnai-skills.md](docs/dinxnai-skills.md): how the domain skill library plugs in
 - [CHANGELOG.md](CHANGELOG.md)
 
 License: MIT.
@@ -423,15 +412,13 @@ flowchart LR
 ```text
 /plugin marketplace add dingcheng1204/dstack
 /plugin install dx@dstack
-/plugin install dinxnai@dstack
 ```
 
 | Plugin | 內容 | 什麼時候裝 |
 |---|---|---|
 | `dx` | dstack 本體：19 個 skill、2 個 subagent、3 個 hook | 每台開發機都裝 |
-| `dinxnai` | [dinxnai-skills](https://github.com/dingcheng1204/dinxnai-skills) 的 ECPay 金流與自訂網域 skill 組 | 要接金流或綁網域時 |
 
-裝好後 skill 的指令都會帶前綴：`/dx:ding-mode`、`/dinxnai:ecpay-checklist`。Claude Code 對第三方 marketplace 預設不自動更新，要自動更新請到 `/plugin` → Marketplaces → `dstack` → Enable auto-update。
+裝好後 skill 的指令都會帶 `dx` 前綴：`/dx:ding-mode`、`/dx:ship`。Claude Code 對第三方 marketplace 預設不自動更新，要自動更新請到 `/plugin` → Marketplaces → `dstack` → Enable auto-update。
 
 需求：Claude Code、`python3`（hook 使用，Ubuntu 內建）、`gh`（開 PR 用）、Node 18+（MCP 用）。
 
@@ -441,11 +428,9 @@ Codex 讀 `~/.agents/skills/` 下的 skill。把 repo clone 下來再跑安裝�
 
 ```bash
 git clone https://github.com/dingcheng1204/dstack ~/code/dstack
-git clone https://github.com/dingcheng1204/dinxnai-skills ~/code/dinxnai-skills   # 選用
 ~/code/dstack/scripts/install-codex.sh --agents-md
 ```
 
-- 兩個 repo 放在同一層資料夾時，腳本會自動把 dinxnai-skills 一起連過去；放在別處的話，用 `--dinxnai <path>` 指定。
 - `--agents-md` 會在 `~/.codex/AGENTS.md` 加一段 dstack 說明，只會加一次。
 - 裝完重開 Codex。在 Codex 裡用 `$ding-mode`、`$handoff` 這種方式呼叫 skill。
 
@@ -560,11 +545,6 @@ git clone https://github.com/dingcheng1204/dinxnai-skills ~/code/dinxnai-skills 
 # 有外部設定的里程碑
 /dx:ding-mode milestone m3-seat-alert：空位提醒。先列 prerequisites，金鑰我自己設。
 
-# 金流（需要 dinxnai plugin）
-/dinxnai:ecpay-prerequisites
-/dinxnai:ecpay-integration
-/dinxnai:ecpay-checklist
-
 # 開 PR（金流相關，跑對抗式審查）
 /dx:ship 這是金流相關改動，cross-review 用 adversarial，重點看重複扣款與 webhook 驗簽。
 
@@ -645,7 +625,7 @@ flowchart LR
 
 ## 省用量
 
-- **常駐成本**：`dx` 大約佔 1.6k token，每個 session 都會載入（skill 只有名稱與說明常駐）；`dinxnai` 大約 1k token。不需要金流或網域的時候，可以用 `/plugin` 停用 `dinxnai`。
+- **常駐成本**：`dx` 大約佔 1.6k token，每個 session 都會載入（skill 只有名稱與說明常駐）。
 - **大量讀檔交給 `dx:scout`**（Haiku），主對話只留摘要。
 - **不同任務之間用 `/clear`**；AGENTS.md 盡量控制在 120 行以內。
 - **審查交給 Codex**，Claude 的額度留給實作。
@@ -675,7 +655,7 @@ cd ~/code/dstack && git pull                      # symlink 會自動指向新�
 dstack/
 ├── .claude-plugin/
 │   ├── plugin.json          # plugin "dx"
-│   └── marketplace.json     # 列出 dx（本 repo）與 dinxnai（dinxnai-skills repo）
+│   └── marketplace.json     # /plugin install 用的 `dstack` marketplace
 ├── skills/                  # 19 個 skill（agentskills 標準，Claude Code 與 Codex 共用）
 │   ├── ding-mode/           # SKILL.md + playbooks/ + references/principles.md
 │   └── ...
@@ -683,7 +663,7 @@ dstack/
 ├── hooks/                   # hooks.json + scripts/*.py
 ├── scripts/                 # install-codex.sh、init-project.sh、check_skills.py
 ├── tests/                   # hook 與腳本的測試
-├── docs/                    # usage、codex、design、dinxnai-skills、issue-to-pr、testing-layout、jira、how-it-works
+├── docs/                    # usage、walkthrough、codex、design、issue-to-pr、testing-layout、jira、how-it-works
 └── .github/workflows/
     ├── ci.yml               # skill lint + 測試 + actionlint
     └── ai-issue.yml         # 專案呼叫的可重用 issue -> AI PR workflow（0.4.0）
@@ -710,7 +690,6 @@ claude plugin validate .                  # Claude Code 官方檢查
 | `cross-review` 說找不到 Codex | 安裝 Codex CLI 並 `codex login`，或安裝 codex-plugin-cc；在那之前會改用 `dx:reviewer` |
 | hook 誤擋 | 看錯誤訊息裡的原因；確定要做的話，設 `DSTACK_GUARD_OFF=1` 或自己在終端機執行 |
 | post-edit 檢查太慢 | 它只跑單一檔案的 ESLint；若開了 `DSTACK_TSC=1`，關掉即可 |
-| `dinxnai` 安裝失敗 | 見 [docs/dinxnai-skills.md](docs/dinxnai-skills.md)，可以在 dinxnai-skills 加上 `plugin.json` |
 
 ---
 
@@ -724,7 +703,6 @@ claude plugin validate .                  # Claude Code 官方檢查
 - [docs/jira.md](docs/jira.md#繁體中文)：從 Jira ticket 走同一套流程（Automation 規則 → PR → 結果回到 ticket）
 - [docs/codex.md](docs/codex.md)：Claude Code 與 Codex 的分工、交接、用量
 - [docs/design.md](docs/design.md)：設計原則，以及從 pstack 保留、簡化、捨棄了什麼
-- [docs/dinxnai-skills.md](docs/dinxnai-skills.md)：領域 skill 庫怎麼接上
 - [CHANGELOG.md](CHANGELOG.md)
 
 授權：MIT。
