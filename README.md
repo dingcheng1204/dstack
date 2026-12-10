@@ -29,13 +29,77 @@ flowchart LR
 
 ---
 
+## Tickets to PRs, unattended
+
+dstack also works **while you are away from the keyboard**. A teammate (a user, QA, a PM) files a Jira ticket or a GitHub issue. When it gets the `ai-fix` label, GitHub Actions runs two agents one after the other: an **author** that writes the change, its tests and the evidence and opens a PR, and an independent, read-only **verifier** that reruns the browser tests, reviews the diff, uses the app in a real browser and posts screenshots. A plain-shell gate labels the PR `needs-human-check` when anything is missing. You read the evidence, open the preview and decide whether to merge.
+
+```mermaid
+flowchart TB
+    subgraph ASK["① Someone asks"]
+        direction LR
+        JT["Jira ticket<br/>+ label ai-fix"]
+        GI["GitHub issue<br/>+ label ai-fix / @claude"]
+    end
+    JT -- "Jira Automation:<br/>POST …/dispatches {key}" --> CALL
+    GI -- "GitHub event" --> CALL
+    CALL["② Project caller ai-issue.yml<br/>filters the event, one run per ticket,<br/>calls dstack@vX"]
+    subgraph AUTHOR["③ Author job · about 5 min"]
+        direction TB
+        A1["check secrets, read .dstack.yml,<br/>fetch the ticket as untrusted data"]
+        A2["install deps + a real Chrome"]
+        A3{"ticket clear?"}
+        A4["failing test first → change<br/>→ every CI check passes<br/>→ screenshots in the browser"]
+        A5["push ai/KEY-… and open the PR<br/>+ reply on the ticket"]
+        A1 --> A2 --> A3
+        A3 -- yes --> A4 --> A5
+        A3 -- no --> Q["questions on the ticket;<br/>the answer starts a new run"]
+    end
+    CALL --> AUTHOR
+    AUTHOR --> PR(["④ PR  KEY: … by claude[bot]"])
+    PR --> CI["CI<br/>typecheck · lint · format · tests · build"]
+    PR --> VER["Vercel preview<br/>+ full browser suite on its URL"]
+    subgraph VERIFY["⑤ Verify job · about 8 min"]
+        direction TB
+        V1["workflow runs the browser tests itself"]
+        V2["read-only Claude: review the diff,<br/>does it match the ticket?"]
+        V3["builds the app locally, walks the<br/>PR's checklist, one screenshot each"]
+        V4["VERDICT approve / changes-requested<br/>+ summary with screenshots and cost"]
+        V1 --> V2 --> V3 --> V4
+    end
+    PR --> VERIFY
+    VERIFY --> GATE{"⑥ Gate (plain shell)<br/>tests failed? no verdict?<br/>changes requested? UI without screenshot?"}
+    GATE -- "any yes" --> NH["label needs-human-check<br/>+ the reasons"]
+    GATE -- "all no" --> OK["no label"]
+    NH --> YOU
+    OK --> YOU
+    CI --> YOU
+    VER --> YOU
+    YOU{"⑦ You: read the evidence,<br/>open the preview, merge"}
+    YOU -- "merge" --> PROD["main → Vercel production"]
+    YOU -- "change request on the ticket<br/>or @claude on the PR" --> RE["a new run on the same PR<br/>(back to ②)"]
+```
+
+**Step by step**
+
+1. **Ask.** In Jira, add the label `ai-fix` to a ticket: an Automation rule sends GitHub a web request carrying only the ticket key. In GitHub, add `ai-fix` to an issue or write `@claude` in a comment.
+2. **Start.** The project's ~20-line caller workflow decides whether the event is for dstack, keeps one run per ticket at a time, and calls dstack's reusable workflow at a pinned version.
+3. **Author job** (a fresh VM, about 5 minutes). It stops early if a secret is missing, reads the project settings in `.dstack.yml`, and fetches the ticket and its comments into a file treated as data, not instructions. Then Claude follows the `issue` playbook: unclear ticket → up to three questions on the ticket, and stop; otherwise a failing test first, the change, every check CI will run, a browser check with screenshots for anything visible, a push to its own `ai/<KEY>-…` branch, and a PR with the evidence. Its summary goes back on the ticket.
+4. **PR.** Because the PR comes from the Claude GitHub App, the project's own CI runs on it, and Vercel builds a preview that is browser-tested at its real URL. These run at the same time as step 5.
+5. **Verify job** (about 8 minutes). The workflow itself runs the browser tests, so the result can't be argued away. A second Claude that did not write the change, and cannot edit files, reviews the diff, checks it against the ticket, builds the app inside the runner, walks the PR's "verify on the preview" list in a real browser with one screenshot each, and posts `VERDICT: approve` or `changes-requested`. One summary comment shows both agents' screenshots, the test result and the estimated cost.
+6. **Gate.** A plain shell step labels the PR `needs-human-check`, with the reasons, if the tests failed, there is no verdict, the verdict asks for changes, or UI files changed without a screenshot. The verdict also goes back on the Jira ticket.
+7. **You.** Read the evidence, open the Vercel preview, merge. Want something changed? Comment on the ticket (or `@claude` on the PR): the next run pushes to the same PR. The AI never merges.
+
+**Set up once per repo:** `/dx:init-project` adds the caller workflow and `.dstack.yml`, then `/dx:doctor` lists what is missing (Claude token, Claude GitHub App, label; for Jira, two secrets and two Automation rules). Details: [docs/issue-to-pr.md](docs/issue-to-pr.md) (GitHub issues), [docs/jira.md](docs/jira.md) (Jira). Every step of a real run, with timings: **[docs/how-it-works.md](docs/how-it-works.md)**.
+
+---
+
 ## Contents
 
+- [Tickets to PRs, unattended](#tickets-to-prs-unattended)
 - [Installation](#installation)
 - [First run in a project](#first-run-in-a-project)
 - [Skills](#skills)
 - [Everyday use](#everyday-use)
-- [Tickets to PRs, unattended](#tickets-to-prs-unattended)
 - [Codex integration](#codex-integration)
 - [Hooks: automatic guardrails](#hooks-automatic-guardrails)
 - [Saving usage](#saving-usage)
@@ -96,7 +160,7 @@ The plugin uses your local Codex CLI login, so it counts against your ChatGPT Pl
 
 > For a fuller step-by-step version, including what happens behind each command, see [docs/walkthrough.md](docs/walkthrough.md).
 
-Using flight-price-notifier as the example; about 30 minutes:
+The example is a typical small full-stack app, **taskboard** (Vite + React + TypeScript, Supabase, Vercel), the same one as in [docs/walkthrough.md](docs/walkthrough.md). Swap in your own project; it takes about 30 minutes:
 
 1. **Set up the project**
 
@@ -117,7 +181,7 @@ Using flight-price-notifier as the example; about 30 minutes:
 3. **Start working**
 
    ```text
-   /dx:ding-mode After pressing "Cancel" on the subscription page, the status doesn't update. Reproduce it first, then fix it, and prove it with verify-app screenshots.
+   /dx:ding-mode After dragging a card to "Done", the column's task count doesn't change until I reload. Reproduce it first, then fix it, and prove it with verify-app screenshots.
    ```
 
 4. **Read the evidence in the PR, then decide whether to merge.** The PR body includes the check output, screenshot paths, the Vercel preview link and the Codex review table.
@@ -186,7 +250,7 @@ Full descriptions and examples are in [docs/usage.md](docs/usage.md).
 /dx:blast-radius I want to change profiles.plan from text to an enum
 
 # Milestone with outside setup
-/dx:ding-mode milestone m3-seat-alert: email when a seat opens up. List the prerequisites first; I'll set the keys myself.
+/dx:ding-mode milestone m4-invites: invite a teammate by email. List the prerequisites first; I'll set the API keys myself.
 
 # Open the PR (payment-related, so run an adversarial review)
 /dx:ship This touches payments. Use adversarial cross-review, focusing on double charges and webhook signature checks.
@@ -215,26 +279,6 @@ The AI decides reversible things on its own. It always stops for the following, 
 - Overnight decision log: `decisions.tsv`, committed only for large pieces of work.
 
 ---
-
-## Tickets to PRs, unattended
-
-dstack also runs **without you at the keyboard**. A teammate files a Jira ticket or a GitHub issue; when it gets the `ai-fix` label, GitHub Actions runs two agents: an **author** that writes the change, its tests and the evidence and opens a PR, and an independent, read-only **verifier** that reruns the browser tests, reviews the diff, walks the app in a real browser and posts screenshots. A plain-shell gate labels the PR `needs-human-check` when anything is missing. You read the evidence, open the preview and merge.
-
-```mermaid
-flowchart LR
-    T["Jira ticket or GitHub issue<br/>+ label ai-fix"] -- "Jira Automation web request<br/>or GitHub event" --> A["GitHub Actions<br/>author agent<br/>code + tests + checks"]
-    A -- unclear --> Q["questions<br/>on the ticket"]
-    Q -- answer --> A
-    A --> P(["PR ai/KEY-…"])
-    P --> V["verifier agent<br/>browser tests, review,<br/>screenshots"]
-    P --> C["CI + Vercel preview<br/>+ preview browser tests"]
-    V --> G{"gate"}
-    G --> H{"You merge"}
-    C --> H
-    H -- "change request" --> A
-```
-
-Every step of a real run, with timings: **[docs/how-it-works.md](docs/how-it-works.md)**. Setup: [docs/issue-to-pr.md](docs/issue-to-pr.md) (GitHub issues), [docs/jira.md](docs/jira.md) (Jira).
 
 ## Codex integration
 
@@ -386,13 +430,77 @@ flowchart LR
 
 ---
 
+## 從 ticket 到 PR，全自動
+
+dstack 也能在**你不在電腦前**時工作。隊友（使用者、QA、PM）開一張 Jira ticket 或 GitHub issue，加上 `ai-fix` label 後，GitHub Actions 會依序跑兩個 agent：**作者**寫程式、測試和證據並開 PR；另一個獨立、唯讀的**驗證者**重跑瀏覽器測試、審查 diff、在真的瀏覽器裡操作 App 並貼出截圖。有任何缺漏，純 shell 的關卡會把 PR 標成 `needs-human-check`。你看證據、開 preview、決定要不要合併。
+
+```mermaid
+flowchart TB
+    subgraph ASK["① 有人提出需求"]
+        direction LR
+        JT["Jira ticket<br/>加上 label ai-fix"]
+        GI["GitHub issue<br/>加上 label ai-fix／@claude"]
+    end
+    JT -- "Jira Automation：<br/>POST …/dispatches {key}" --> CALL
+    GI -- "GitHub 事件" --> CALL
+    CALL["② 專案的 caller ai-issue.yml<br/>過濾事件、同一張 ticket 一次一個執行、<br/>呼叫 dstack@vX"]
+    subgraph AUTHOR["③ 作者 job · 約 5 分鐘"]
+        direction TB
+        A1["檢查 secrets、讀 .dstack.yml、<br/>把 ticket 抓成不可信的資料"]
+        A2["安裝套件和真的 Chrome"]
+        A3{"ticket 夠清楚？"}
+        A4["先寫失敗的測試 → 改程式<br/>→ CI 會跑的檢查全部通過<br/>→ 在瀏覽器裡截圖"]
+        A5["推 ai/KEY-… 分支、開 PR<br/>並回覆到 ticket"]
+        A1 --> A2 --> A3
+        A3 -- 是 --> A4 --> A5
+        A3 -- 否 --> Q["在 ticket 上發問；<br/>回答後自動再跑"]
+    end
+    CALL --> AUTHOR
+    AUTHOR --> PR(["④ PR  KEY: …  作者 claude[bot]"])
+    PR --> CI["CI<br/>型別 · lint · 格式 · 測試 · build"]
+    PR --> VER["Vercel preview<br/>+ 在 preview 網址跑完整瀏覽器測試"]
+    subgraph VERIFY["⑤ 驗證 job · 約 8 分鐘"]
+        direction TB
+        V1["workflow 自己跑瀏覽器測試"]
+        V2["唯讀的 Claude：審查 diff，<br/>符不符合 ticket？"]
+        V3["在 runner 裡 build App，照 PR 的清單<br/>逐項操作，各截一張圖"]
+        V4["VERDICT approve／changes-requested<br/>+ 附截圖和費用的摘要"]
+        V1 --> V2 --> V3 --> V4
+    end
+    PR --> VERIFY
+    VERIFY --> GATE{"⑥ 關卡（純 shell）<br/>測試失敗？沒有結論？<br/>要求修改？改了 UI 沒截圖？"}
+    GATE -- "任一個是" --> NH["加上 needs-human-check<br/>並說明原因"]
+    GATE -- "全部否" --> OK["不加 label"]
+    NH --> YOU
+    OK --> YOU
+    CI --> YOU
+    VER --> YOU
+    YOU{"⑦ 你：看證據、<br/>開 preview、合併"}
+    YOU -- "合併" --> PROD["main → Vercel 正式站"]
+    YOU -- "在 ticket 留言要求修改<br/>或在 PR 留言 @claude" --> RE["同一張 PR 再跑一次<br/>（回到 ②）"]
+```
+
+**一步一步**
+
+1. **提出需求。** 在 Jira 的 ticket 加上 `ai-fix` label：Automation 規則送一個 web request 給 GitHub，裡面只有 ticket 的 key。在 GitHub 則是對 issue 加上 `ai-fix`，或在留言寫 `@claude`。
+2. **啟動。** 專案裡約 20 行的 caller workflow 判斷這個事件要不要交給 dstack，同一張 ticket 一次只跑一個，再呼叫指定版本的 dstack 可重用 workflow。
+3. **作者 job**（全新的 VM，約 5 分鐘）。缺 secret 就提早停下；讀 `.dstack.yml` 的專案設定；把 ticket 和留言抓成一個檔案，當作資料而不是指令。接著 Claude 照 `issue` playbook 做：ticket 不清楚 → 在 ticket 上問最多三個問題，然後停；清楚的話，先寫會失敗的測試、再改程式、跑過 CI 會跑的每項檢查、看得到的改動在瀏覽器裡截圖、推到自己的 `ai/<KEY>-…` 分支，開一張附證據的 PR。摘要會貼回 ticket。
+4. **PR。** PR 是由 Claude GitHub App 開的，所以專案自己的 CI 會跑；Vercel 也會建 preview，並在真的網址上跑瀏覽器測試。這些和第 5 步同時進行。
+5. **驗證 job**（約 8 分鐘）。瀏覽器測試由 workflow 自己跑，結果 AI 沒辦法自圓其說。另一個沒寫這份程式、也不能改檔案的 Claude 審查 diff、對照 ticket、在 runner 裡 build App、照 PR 的「verify on the preview」清單在真的瀏覽器裡逐項操作並各截一張圖，最後貼出 `VERDICT: approve` 或 `changes-requested`。一則摘要留言會列出兩個 agent 的截圖、測試結果和估計費用。
+6. **關卡。** 純 shell 的步驟：測試失敗、沒有結論、結論要求修改、或改了 UI 卻沒截圖，就把 PR 標成 `needs-human-check` 並寫出原因。結論也會貼回 Jira ticket。
+7. **你。** 看證據、打開 Vercel preview、合併。想改什麼就在 ticket 留言（或在 PR 留言 `@claude`），下一次執行會推到同一張 PR。AI 永遠不會自己合併。
+
+**每個 repo 設定一次：** `/dx:init-project` 會加上 caller workflow 和 `.dstack.yml`，再用 `/dx:doctor` 列出還缺什麼（Claude token、Claude GitHub App、label；Jira 還要兩個 secret 和兩條 Automation 規則）。細節：[docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)（GitHub issue）、[docs/jira.md](docs/jira.md#繁體中文)（Jira）。一次真實執行的每個步驟和耗時：**[docs/how-it-works.md](docs/how-it-works.md#繁體中文)**。
+
+---
+
 ## 目錄
 
+- [從 ticket 到 PR，全自動](#從-ticket-到-pr全自動)
 - [安裝](#安裝)
 - [第一次在專案裡使用](#第一次在專案裡使用)
 - [Skill 一覽](#skill-一覽)
 - [日常用法](#日常用法)
-- [從 ticket 到 PR，全自動](#從-ticket-到-pr全自動)
 - [Codex 整合](#codex-整合)
 - [Hooks：自動防呆](#hooks自動防呆)
 - [省用量](#省用量)
@@ -453,7 +561,7 @@ git clone https://github.com/dingcheng1204/dstack ~/code/dstack
 
 > 更完整的逐步示範（包含每個指令背後做了什麼），見 [docs/walkthrough.md](docs/walkthrough.md)。
 
-以 flight-price-notifier 為例，一次大約 30 分鐘：
+範例是一個典型的小型全端 app **taskboard**（Vite + React + TypeScript、Supabase、Vercel），和 [docs/walkthrough.md](docs/walkthrough.md#繁體中文) 用的是同一個。換成你自己的專案也一樣，大約 30 分鐘：
 
 1. **初始化專案**
 
@@ -474,7 +582,7 @@ git clone https://github.com/dingcheng1204/dstack ~/code/dstack
 3. **開始做事**
 
    ```text
-   /dx:ding-mode 訂閱頁按下「取消」後狀態沒有更新。先重現，再修，用 verify-app 截圖證明。
+   /dx:ding-mode 把卡片拖到「完成」後，欄位上的任務數量要重新整理才會變。先重現，再修，用 verify-app 截圖證明。
    ```
 
 4. **看 PR 的證據，再決定合不合併。** PR 內文會附上 check 結果、截圖路徑、Vercel preview 連結和 Codex 審查表。
@@ -543,7 +651,7 @@ git clone https://github.com/dingcheng1204/dstack ~/code/dstack
 /dx:blast-radius 我要把 profiles.plan 從 text 改成 enum
 
 # 有外部設定的里程碑
-/dx:ding-mode milestone m3-seat-alert：空位提醒。先列 prerequisites，金鑰我自己設。
+/dx:ding-mode milestone m4-invites：用 email 邀請隊友。先列 prerequisites，API 金鑰我自己設。
 
 # 開 PR（金流相關，跑對抗式審查）
 /dx:ship 這是金流相關改動，cross-review 用 adversarial，重點看重複扣款與 webhook 驗簽。
@@ -572,26 +680,6 @@ AI 可以自己決定可逆的事。以下這些一定會停下來問你，hook 
 - 過夜決策紀錄：`decisions.tsv`，工作夠大時才 commit。
 
 ---
-
-## 從 ticket 到 PR，全自動
-
-dstack 也能在**你不在電腦前**時工作。隊友開一張 Jira ticket 或 GitHub issue，加上 `ai-fix` label 後，GitHub Actions 會跑兩個 agent：**作者**寫程式、測試和證據並開 PR；另一個獨立、唯讀的**驗證者**重跑瀏覽器測試、審查 diff、在真的瀏覽器裡操作 App 並貼出截圖。有任何缺漏，純 shell 的關卡會把 PR 標成 `needs-human-check`。你看證據、開 preview、決定合併。
-
-```mermaid
-flowchart LR
-    T["Jira ticket 或 GitHub issue<br/>加上 label ai-fix"] -- "Jira Automation web request<br/>或 GitHub 事件" --> A["GitHub Actions<br/>作者 agent<br/>程式 + 測試 + 檢查"]
-    A -- 不清楚 --> Q["在 ticket 上發問"]
-    Q -- 回答 --> A
-    A --> P(["PR ai/KEY-…"])
-    P --> V["驗證 agent<br/>瀏覽器測試、審查、<br/>截圖"]
-    P --> C["CI + Vercel preview<br/>+ preview 瀏覽器測試"]
-    V --> G{"關卡"}
-    G --> H{"你合併"}
-    C --> H
-    H -- "要求修改" --> A
-```
-
-一次真實執行的每個步驟和耗時：**[docs/how-it-works.md](docs/how-it-works.md#繁體中文)**。設定：[docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)（GitHub issue）、[docs/jira.md](docs/jira.md#繁體中文)（Jira）。
 
 ## Codex 整合
 
