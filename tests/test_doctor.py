@@ -15,6 +15,7 @@ sys.modules["doctor"] = doctor  # dataclasses look the module up
 spec.loader.exec_module(doctor)
 
 TEMPLATE = (ROOT / "skills" / "init-project" / "assets" / "ai-issue.yml").read_text(encoding="utf-8")
+CONFIG = (ROOT / "skills" / "init-project" / "assets" / "dstack.yml").read_text(encoding="utf-8")
 
 
 def fake(**over):
@@ -23,7 +24,7 @@ def fake(**over):
         "git -C": "https://github.com/me/app.git",
         "gh api repos/me/app": {"full_name": "me/app", "default_branch": "main"},
         "gh api repos/me/app/contents": {"path": ".github/workflows/ai-issue.yml"},
-        "gh api repos/dingcheng1204/dstack/tags": ["v0.1.0", "v0.2.0", "v0.3.0", "v0.3.1", "v0.3.2", "v0.3.3", "v0.4.0", "v0.4.1"],
+        "gh api repos/dingcheng1204/dstack/tags": ["v0.1.0", "v0.2.0", "v0.3.0", "v0.3.1", "v0.3.2", "v0.3.3", "v0.4.0", "v0.4.1", "v0.4.2", "v0.5.0"],
         "gh api repos/dingcheng1204/dstack": {"private": True},
         "gh api repos/me/app/labels": ["ai-fix", "bug"],
         "gh api repos/me/app/actions/secrets": ["CLAUDE_CODE_OAUTH_TOKEN", "DSTACK_READ_TOKEN"],
@@ -46,8 +47,10 @@ def fake(**over):
 
 
 class Doctor(unittest.TestCase):
-    def project(self, workflow: str | None = TEMPLATE) -> Path:
+    def project(self, workflow: str | None = TEMPLATE, config: str | None = CONFIG) -> Path:
         d = Path(tempfile.mkdtemp())
+        if config is not None:
+            (d / ".dstack.yml").write_text(config, encoding="utf-8")
         if workflow is not None:
             (d / ".github" / "workflows").mkdir(parents=True)
             (d / ".github" / "workflows" / "ai-issue.yml").write_text(workflow, encoding="utf-8")
@@ -57,7 +60,7 @@ class Doctor(unittest.TestCase):
         r = doctor.check(self.project(), fake())
         self.assertEqual(r.failed, 0, "\n".join(r.lines))
         self.assertEqual(r.warned, 0, "\n".join(r.lines))
-        self.assertTrue(any("reusable workflow v0.4.1" in l for l in r.lines))
+        self.assertTrue(any("reusable workflow v0.5.0" in l for l in r.lines))
 
     def test_missing_pieces_each_get_a_fix(self):
         r = doctor.check(self.project(None), fake(**{
@@ -94,7 +97,7 @@ class Doctor(unittest.TestCase):
         self.assertIn("gets no secrets", "\n".join(r.lines))
         r = doctor.check(self.project(TEMPLATE.replace("github.event.label.name == 'ai-fix'", "true")), fake())
         self.assertIn("no job-level `if:`", "\n".join(r.lines))
-        newer = fake(**{"gh api repos/dingcheng1204/dstack/tags": ["v0.4.1", "v0.10.0"]})
+        newer = fake(**{"gh api repos/dingcheng1204/dstack/tags": ["v0.5.0", "v0.10.0"]})
         r = doctor.check(self.project(), newer)
         self.assertEqual(r.failed, 0, "\n".join(r.lines))
         self.assertIn("dstack v0.10.0 is out", "\n".join(r.lines))
@@ -114,6 +117,18 @@ class Doctor(unittest.TestCase):
             {"databaseId": 1, "status": "completed", "conclusion": "skipped"}]}))
         self.assertEqual(r.failed, 0)
         self.assertIn("no AI run yet", "\n".join(r.lines))
+
+    def test_dstack_yml_missing_broken_or_unknown_keys(self):
+        r = doctor.check(self.project(config=None), fake())
+        self.assertEqual(r.failed, 0)
+        self.assertIn(".dstack.yml is missing", "\n".join(r.lines))
+        r = doctor.check(self.project(config="ui_paths: [a]\n"), fake())
+        self.assertEqual(r.failed, 1)
+        self.assertIn("can't be read", "\n".join(r.lines))
+        r = doctor.check(self.project(config="serve: npm start\nmystery: 1\n"), fake())
+        self.assertEqual(r.failed, 0)
+        self.assertIn("unknown key `mystery`", "\n".join(r.lines))
+        self.assertNotIn("says nothing about serving", "\n".join(r.lines))
 
     def test_no_gh_access_stops_early(self):
         r = doctor.check(self.project(), fake(**{"gh api repos/me/app": None}))

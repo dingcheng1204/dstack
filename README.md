@@ -107,7 +107,7 @@ Using flight-price-notifier as the example; about 30 minutes:
    /dx:init-project
    ```
 
-   It adds only what is missing and never overwrites existing files: `AGENTS.md`, `CLAUDE.md` (which contains `@AGENTS.md`), CI (check + gitleaks), an issue -> AI PR workflow with bug and feature issue forms, `eslint.dstack.js`, `tsconfig.dstack.json`, `.mcp.json`, `.gitignore` entries and `.agents/skills/`. It then walks you through adding a `check` script to `package.json`, merging the ESLint and tsconfig settings, and filling in AGENTS.md, and opens a PR. Without Claude, run `~/code/dstack/scripts/init-project.sh <project-path>` directly.
+   It adds only what is missing and never overwrites existing files: `AGENTS.md`, `CLAUDE.md` (which contains `@AGENTS.md`), CI (check + gitleaks), an issue -> AI PR workflow with bug and feature issue forms and its `.dstack.yml` settings, `eslint.dstack.js`, `tsconfig.dstack.json`, `.mcp.json`, `.gitignore` entries and `.agents/skills/`. It then walks you through adding a `check` script to `package.json`, merging the ESLint and tsconfig settings, and filling in AGENTS.md, and opens a PR. Without Claude, run `~/code/dstack/scripts/init-project.sh <project-path>` directly.
 
 2. **Create the app's own verification skill**
 
@@ -451,7 +451,7 @@ git clone https://github.com/dingcheng1204/dinxnai-skills ~/code/dinxnai-skills 
    /dx:init-project
    ```
 
-   它會補上缺的檔案，已經存在的檔案一律不覆蓋：`AGENTS.md`、`CLAUDE.md`（內容是 `@AGENTS.md`）、CI（check + gitleaks）、issue 轉 AI PR 的 workflow 與 bug / 功能 issue 表單、`eslint.dstack.js`、`tsconfig.dstack.json`、`.mcp.json`、`.gitignore` 條目，以及 `.agents/skills/`。接著它會引導你把 `check` script 加進 `package.json`、合併 ESLint 與 tsconfig、填好 AGENTS.md，最後開一張 PR。也可以不透過 Claude，直接跑 `~/code/dstack/scripts/init-project.sh <專案路徑>`。
+   它會補上缺的檔案，已經存在的檔案一律不覆蓋：`AGENTS.md`、`CLAUDE.md`（內容是 `@AGENTS.md`）、CI（check + gitleaks）、issue 轉 AI PR 的 workflow（含設定檔 `.dstack.yml`）與 bug / 功能 issue 表單、`eslint.dstack.js`、`tsconfig.dstack.json`、`.mcp.json`、`.gitignore` 條目，以及 `.agents/skills/`。接著它會引導你把 `check` script 加進 `package.json`、合併 ESLint 與 tsconfig、填好 AGENTS.md，最後開一張 PR。也可以不透過 Claude，直接跑 `~/code/dstack/scripts/init-project.sh <專案路徑>`。
 
 2. **建立這個 app 專屬的驗證 skill**
 

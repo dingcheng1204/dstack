@@ -16,6 +16,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dstack_config  # noqa: E402  (same folder; stdlib only)
+
 DSTACK_REPO = "dingcheng1204/dstack"
 WORKFLOW = Path(".github/workflows/ai-issue.yml")
 
@@ -112,6 +115,24 @@ def check(root: Path, sh: Runner = run) -> Report:
                    "recopy init-project's ai-issue.yml: the `if:` and `concurrency:` move onto the job")
         if reusable and "secrets: inherit" not in text:
             r.fail("the reusable workflow gets no secrets", "add `secrets: inherit` to the job that calls it")
+
+    # 1b. .dstack.yml (project settings the reusable workflow reads).
+    conf = root / ".dstack.yml"
+    if not conf.is_file():
+        r.warn(".dstack.yml is missing, so the workflow uses defaults (Node 22, generic UI paths, no serve hints)",
+               "run /dx:init-project to add the template, then fill in node_version_file, ui_paths, serve and url")
+    else:
+        try:
+            values, unknown = dstack_config.parse(conf.read_text(encoding="utf-8"))
+        except dstack_config.ConfigError as e:
+            r.fail(f".dstack.yml can't be read: {e}", "fix that line; the format is flat `key: value` plus `hints: |`")
+        else:
+            r.ok(".dstack.yml reads fine" + (f" ({len(values)} keys)" if values else ""))
+            for k in unknown:
+                r.warn(f".dstack.yml has an unknown key `{k}`", "known keys: " + ", ".join(dstack_config.DEFAULTS))
+            if not (values.get("serve") or values.get("url")):
+                r.warn(".dstack.yml says nothing about serving the app, so the verifier has to guess how to walk it",
+                       "set serve and url (and slow_motion if the app has one)")
 
     # 2. Label and comment events run the workflow from the default branch only.
     if _json(sh(["gh", "api", f"repos/{repo}/contents/{WORKFLOW.as_posix()}?ref={default}"])) is None:
