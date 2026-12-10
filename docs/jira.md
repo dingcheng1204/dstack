@@ -17,6 +17,8 @@ flowchart LR
     J --> H{"You check the preview<br/>and merge"}
 ```
 
+Step by step through a real run (IA-3 → PR #55), including every Actions step and timing: [how-it-works.md](how-it-works.md).
+
 ## What runs where
 
 | Piece | Where | Holds |
@@ -92,6 +94,8 @@ Do the GitHub side of [issue-to-pr.md](issue-to-pr.md#setup-once-per-repo) first
 # 繁體中文
 
 dstack 0.7.0 可以從 **Jira Cloud** 接 ticket，取代 GitHub issue。Jira Automation 規則把 ticket key 送到 GitHub；同一個可重用 workflow（見 [issue-to-pr.md](issue-to-pr.md#繁體中文)）讀取 ticket，不清楚就在 ticket 上發問，在 `ai/<KEY>-<slug>` 分支改程式，開標題為 `<KEY>: …` 的 PR，跑驗證 job，再把結果回報到 ticket。審查和合併由你決定。
+
+一次真實執行（IA-3 → PR #55）的逐步說明，包含每個 Actions 步驟和耗時：[how-it-works.md](how-it-works.md#繁體中文)。
 
 ## 誰在哪裡、拿著什麼
 
