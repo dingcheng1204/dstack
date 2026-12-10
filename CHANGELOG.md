@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.2 (2026-12-10)
+
+From the second Jira run (Isometric Arena IA-3 -> PR #55: rainbow arrow rain).
+
+- **issue playbook:** before replying, run every check step the project's CI runs on a PR (formatting, lint, typecheck, tests), not only the check command; a failing formatter check means running its write mode on the changed files. (PR #55's CI failed on `format:check`, which `npm run check` does not include.)
+- **Short effects in screenshots:** the author writes down exactly how it caught a short effect (URL parameters, keys, hook value); the verifier reuses that recipe, polls the test hook in short steps and screenshots the moment the effect starts. (PR #55's verifier polled the hook but shot too late three times.)
+
 ## 0.7.1 (2026-12-10)
 
 Fixes from the first real Jira run (Isometric Arena IA-2 -> PR #54).
