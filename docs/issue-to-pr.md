@@ -42,6 +42,8 @@ Already set up the project? Run `/dx:init-project` again; it only adds what is m
 
 ## Setup (once per repo)
 
+New repo? The whole checklist in order, including Vercel and Jira: [onboarding.md](onboarding.md). This section explains the GitHub parts in detail.
+
 The project's `.github/workflows/ai-issue.yml` is ~15 lines: it calls dstack's reusable workflow (`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.7.2`, `secrets: inherit`) and needs no inputs. Project settings live in **`.dstack.yml`** at the repo root (see below). All the logic lives in dstack.
 
 1. **Token.** Run `claude setup-token` locally and save the result as the repo secret `CLAUDE_CODE_OAUTH_TOKEN`. Runs then count against your Claude subscription. The token belongs to one person's subscription, so for shared or team repos use an API key from the Claude Console as `ANTHROPIC_API_KEY` instead (the reusable workflow uses whichever secret exists).
@@ -127,6 +129,8 @@ See [testing-layout.md](testing-layout.md) for spending fewer minutes in the fir
 專案已經初始化過？再跑一次 `/dx:init-project`，它只會補缺的檔案。
 
 ## 設定（每個 repo 一次）
+
+新的 repo？包含 Vercel 和 Jira 的完整清單和順序：[onboarding.md](onboarding.md#繁體中文)。這一節詳細說明 GitHub 的部分。
 
 專案的 `.github/workflows/ai-issue.yml` 只有約 15 行：呼叫 dstack 的可重用 workflow（`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.7.2`、`secrets: inherit`），不用傳參數。專案設定放在 repo 根目錄的 **`.dstack.yml`**（見下）。邏輯全部在 dstack 裡。
 

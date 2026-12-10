@@ -89,7 +89,7 @@ flowchart TB
 6. **Gate.** A plain shell step labels the PR `needs-human-check`, with the reasons, if the tests failed, there is no verdict, the verdict asks for changes, or UI files changed without a screenshot. The verdict also goes back on the Jira ticket.
 7. **You.** Read the evidence, open the Vercel preview, merge. Want something changed? Comment on the ticket (or `@claude` on the PR): the next run pushes to the same PR. The AI never merges.
 
-**Set up once per repo:** `/dx:init-project` adds the caller workflow and `.dstack.yml`, then `/dx:doctor` lists what is missing (Claude token, Claude GitHub App, label; for Jira, two secrets and two Automation rules). Details: [docs/issue-to-pr.md](docs/issue-to-pr.md) (GitHub issues), [docs/jira.md](docs/jira.md) (Jira). Every step of a real run, with timings: **[docs/how-it-works.md](docs/how-it-works.md)**.
+**Set up once per repo:** the full checklist from zero (GitHub, Vercel, Jira), in order, is **[docs/onboarding.md](docs/onboarding.md)**. In short, `/dx:init-project` adds the caller workflow and `.dstack.yml`, then `/dx:doctor` lists what is missing (Claude token, Claude GitHub App, label; for Jira, two secrets and two Automation rules). Details: [docs/issue-to-pr.md](docs/issue-to-pr.md) (GitHub issues), [docs/jira.md](docs/jira.md) (Jira). Every step of a real run, with timings: **[docs/how-it-works.md](docs/how-it-works.md)**.
 
 ---
 
@@ -350,7 +350,7 @@ dstack/
 ├── hooks/                   # hooks.json + scripts/*.py
 ├── scripts/                 # install-codex.sh, init-project.sh, check_skills.py
 ├── tests/                   # tests for hooks and scripts
-├── docs/                    # usage, walkthrough, codex, design, issue-to-pr, testing-layout, jira, how-it-works
+├── docs/                    # usage, walkthrough, codex, design, onboarding, issue-to-pr, testing-layout, jira, how-it-works
 └── .github/workflows/
     ├── ci.yml               # skill lint + tests + actionlint
     └── ai-issue.yml         # reusable issue -> AI PR workflow that projects call (0.4.0)
@@ -386,6 +386,7 @@ Each doc has an English version first and the Traditional Chinese version after 
 
 - [docs/walkthrough.md](docs/walkthrough.md): real scenarios step by step (install, first run in a project, adding a feature, fixing a bug)
 - [docs/usage.md](docs/usage.md): detailed usage and examples for every skill and playbook
+- [docs/onboarding.md](docs/onboarding.md): set up a new repo (GitHub, Vercel, Jira) for the unattended flow, step by step
 - [docs/how-it-works.md](docs/how-it-works.md): one ticket from start to merge, every GitHub Actions step explained (a real Jira run)
 - [docs/issue-to-pr.md](docs/issue-to-pr.md): teammates file issues, the `ai-fix` label turns them into ready-to-open PRs
 - [docs/testing-layout.md](docs/testing-layout.md): where CI, preview and production tests run, and why only once
@@ -490,7 +491,7 @@ flowchart TB
 6. **關卡。** 純 shell 的步驟：測試失敗、沒有結論、結論要求修改、或改了 UI 卻沒截圖，就把 PR 標成 `needs-human-check` 並寫出原因。結論也會貼回 Jira ticket。
 7. **你。** 看證據、打開 Vercel preview、合併。想改什麼就在 ticket 留言（或在 PR 留言 `@claude`），下一次執行會推到同一張 PR。AI 永遠不會自己合併。
 
-**每個 repo 設定一次：** `/dx:init-project` 會加上 caller workflow 和 `.dstack.yml`，再用 `/dx:doctor` 列出還缺什麼（Claude token、Claude GitHub App、label；Jira 還要兩個 secret 和兩條 Automation 規則）。細節：[docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)（GitHub issue）、[docs/jira.md](docs/jira.md#繁體中文)（Jira）。一次真實執行的每個步驟和耗時：**[docs/how-it-works.md](docs/how-it-works.md#繁體中文)**。
+**每個 repo 設定一次：** 從零開始的完整清單（GitHub、Vercel、Jira），照順序做：**[docs/onboarding.md](docs/onboarding.md#繁體中文)**。簡單來說，`/dx:init-project` 會加上 caller workflow 和 `.dstack.yml`，再用 `/dx:doctor` 列出還缺什麼（Claude token、Claude GitHub App、label；Jira 還要兩個 secret 和兩條 Automation 規則）。細節：[docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)（GitHub issue）、[docs/jira.md](docs/jira.md#繁體中文)（Jira）。一次真實執行的每個步驟和耗時：**[docs/how-it-works.md](docs/how-it-works.md#繁體中文)**。
 
 ---
 
@@ -751,7 +752,7 @@ dstack/
 ├── hooks/                   # hooks.json + scripts/*.py
 ├── scripts/                 # install-codex.sh、init-project.sh、check_skills.py
 ├── tests/                   # hook 與腳本的測試
-├── docs/                    # usage、walkthrough、codex、design、issue-to-pr、testing-layout、jira、how-it-works
+├── docs/                    # usage、walkthrough、codex、design、onboarding、issue-to-pr、testing-layout、jira、how-it-works
 └── .github/workflows/
     ├── ci.yml               # skill lint + 測試 + actionlint
     └── ai-issue.yml         # 專案呼叫的可重用 issue -> AI PR workflow（0.4.0）
@@ -785,6 +786,7 @@ claude plugin validate .                  # Claude Code 官方檢查
 
 - [docs/walkthrough.md](docs/walkthrough.md)：真實情境逐步示範（安裝、第一次進專案、加新功能、修 bug）
 - [docs/usage.md](docs/usage.md)：每個 skill 與 playbook 的詳細用法和範例
+- [docs/onboarding.md](docs/onboarding.md#繁體中文)：新 repo 接上全自動流程（GitHub、Vercel、Jira）的逐步清單
 - [docs/how-it-works.md](docs/how-it-works.md#繁體中文)：一張 ticket 從開始到合併，GitHub Actions 每個步驟的說明（真實的 Jira 執行）
 - [docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)：隊友開 issue，加上 `ai-fix` label 就變成審查過的 PR
 - [docs/testing-layout.md](docs/testing-layout.md#繁體中文)：CI、preview、正式站各跑什麼測試，為什麼只跑一次

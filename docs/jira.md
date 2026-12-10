@@ -31,6 +31,8 @@ The dispatch payload is trusted only for the ticket **key**, which must match `j
 
 ## Setup (once per repo)
 
+The whole checklist for a new repo, in order: [onboarding.md](onboarding.md). This section explains the Jira parts in detail.
+
 Do the GitHub side of [issue-to-pr.md](issue-to-pr.md#setup-once-per-repo) first (Claude token, GitHub App, `.dstack.yml`). Then:
 
 1. **Jira site and project.** A Jira Cloud site (the Free plan is enough for a trial: up to 10 users, 100 Automation rule runs a month) and a project; note its key, such as `PROJ`.
@@ -108,6 +110,8 @@ dstack 0.7.0 可以從 **Jira Cloud** 接 ticket，取代 GitHub issue。Jira Au
 dispatch 的 payload 只信任 ticket **key**，而且必須符合 `jira_project`；其他內容都向 Jira 重新抓。ticket 內容一樣視為不可信的資料。dstack 貼的留言一律以 `[dstack]` 開頭，是純文字（不會 @ 到任何人）。
 
 ## 設定（每個 repo 一次）
+
+新 repo 的完整清單和順序：[onboarding.md](onboarding.md#繁體中文)。這一節詳細說明 Jira 的部分。
 
 先完成 [issue-to-pr.md](issue-to-pr.md#設定每個-repo-一次) 的 GitHub 部分（Claude token、GitHub App、`.dstack.yml`），然後：
 
