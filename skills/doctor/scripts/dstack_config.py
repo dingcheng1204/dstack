@@ -202,7 +202,8 @@ def hints_text(cfg: dict[str, str]) -> str:
         parts.append(f"For short effects add `{cfg['slow_motion']}` to the URL before taking a screenshot.")
     if cfg["e2e_workflow"] and cfg["verify_e2e"] != "always":
         parts.append(f"The full end-to-end suite runs in the project's `{cfg['e2e_workflow']}` workflow, not in the verify"
-                     " job: run single specs that cover the change, not the whole suite.")
+                     " job. Author: run only the specs that cover your change. Verifier: run none; their result"
+                     " reaches the PR as that workflow's own check.")
     parts.append("Any test or tool may save screenshots or logs into $DSTACK_EVIDENCE_DIR; the workflow shows them on the PR.")
     if cfg["hints"]:
         parts.append(cfg["hints"])
