@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0 (2026-12-10)
+
+**Tickets from Jira.** A Jira Cloud ticket can start the same issue -> AI PR flow: label it `ai-fix`, and the AI asks on the ticket, opens a PR and reports the verdict back there. GitHub issues work as before.
+
+- **Tracker layer:** `skills/doctor/scripts/tracker.py` (stdlib) with GitHub and Jira backends: `get` (ticket and comments as an untrusted-data file; Jira's ADF turned into text), `comment` (plain text, `[dstack]` prefix, can't mention anyone), `link-pr` (Jira remote link), `branch`, `check-key`, `ping`. Jira Cloud uses `JIRA_EMAIL` + `JIRA_API_TOKEN`; without an email the token goes as a Bearer PAT (Data Center, untried).
+- **`.dstack.yml`:** `tracker: github | jira`, `jira_base_url`, `jira_project` (validated: a Jira run refuses keys from other projects).
+- **Workflow:** callers also listen for `repository_dispatch: types: [jira-ticket]` (payload `{"key": "PROJ-123"}`, sent by a Jira Automation rule). The claude job fetches the ticket by key, checks out `ai/<KEY>-<slug>` (or the branch of the ticket's open AI PR, for follow-ups), runs Claude in automation mode with push rights to that branch only, and posts the agent's final message plus the PR link on the ticket. The verify job reads the ticket too and posts `AI verify on PR #N: <verdict>` there. Jira credentials stay in shell steps; the agents never see them. A loop guard skips the run when the newest comment is dstack's own.
+- **Playbooks:** `issue` and `verify-pr` speak of tickets: Jira keys in commits and PR titles (`PROJ-123: fix: …`), `Jira: <KEY>` instead of `Closes #n`, questions go to the ticket and the answer starts the next run.
+- **doctor:** with `tracker: jira`, checks the settings, the caller's dispatch trigger and tag (v0.7.0+), the Jira secrets by name, and that the site answers (and the token, when set in your shell).
+- **Docs:** `docs/jira.md` (EN + 繁中): Automation rules (start, answer), tokens, GitHub for Jira, limits. Caller pins `v0.7.0`.
+
 ## 0.6.0 (2026-12-10)
 
 **Spend fewer Actions minutes; run on any stack.** Isometric Arena used 1,889 of 2,000 free minutes in ten days, almost all on the same browser tests run five times per AI PR.

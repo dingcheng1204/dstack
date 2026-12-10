@@ -18,6 +18,7 @@ from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dstack_config  # noqa: E402  (same folder; stdlib only)
+import tracker  # noqa: E402
 
 DSTACK_REPO = "dingcheng1204/dstack"
 WORKFLOW = Path(".github/workflows/ai-issue.yml")
@@ -115,8 +116,15 @@ def check_runner(text: str, private: bool, r: "Report") -> None:
                "use GitHub-hosted runners (free on public repos): remove `runs-on:` from the caller's `with:`")
 
 
-def check(root: Path, sh: Runner = run) -> Report:
+def jira_ping(base_url: str) -> str:
+    """Anonymous serverInfo, plus /myself when JIRA_* are set in this shell. Values are never printed."""
+    return tracker.Jira(base_url).ping()
+
+
+def check(root: Path, sh: Runner = run, ping: Callable[[str], str] = jira_ping) -> Report:
     r = Report()
+    cfg: dict[str, str] = dict(dstack_config.DEFAULTS)
+    caller = ""
 
     # REST only (`gh api`): works where GraphQL is blocked, and needs no extra gh scopes.
     rc, remote = sh(["git", "-C", str(root), "remote", "get-url", "origin"])
@@ -136,6 +144,7 @@ def check(root: Path, sh: Runner = run) -> Report:
         r.fail(f"{WORKFLOW} is missing", "run /dx:init-project (it only adds missing files)")
     else:
         text = wf.read_text(encoding="utf-8")
+        caller = text
         reusable = re.search(r"uses:\s*" + re.escape(DSTACK_REPO) + r"/\.github/workflows/ai-issue\.yml@([^\s#]+)", text)
         copied = re.search(r"repository:\s*" + re.escape(DSTACK_REPO) + r"\s*\n\s*ref:\s*([^\s#]+)", text)
         ref = (reusable or copied).group(1) if (reusable or copied) else None
@@ -179,6 +188,12 @@ def check(root: Path, sh: Runner = run) -> Report:
         except dstack_config.ConfigError as e:
             r.fail(f".dstack.yml can't be read: {e}", "fix that line; the format is flat `key: value` plus `hints: |`")
         else:
+            cfg = dstack_config.resolve(values, {})
+            try:
+                dstack_config.validate(cfg)
+            except dstack_config.ConfigError as e:
+                r.fail(f".dstack.yml: {e}", "see the tracker lines in init-project's dstack.yml and docs/jira.md")
+                cfg = dict(dstack_config.DEFAULTS)
             r.ok(".dstack.yml reads fine" + (f" ({len(values)} keys)" if values else ""))
             for k in unknown:
                 r.warn(f".dstack.yml has an unknown key `{k}`", "known keys: " + ", ".join(dstack_config.DEFAULTS))
@@ -186,7 +201,24 @@ def check(root: Path, sh: Runner = run) -> Report:
                 r.warn(".dstack.yml says nothing about serving the app, so the verifier has to guess how to walk it",
                        "set serve and url (and slow_motion if the app has one)")
 
-    # 1c. Where the browser tests run (advice).
+    # 1c. Jira as the tracker: the caller must listen for Jira's dispatch, and the site must answer.
+    if cfg["tracker"] == "jira":
+        if "repository_dispatch" not in caller or "jira-ticket" not in caller:
+            r.fail(f"tracker is jira but {WORKFLOW} does not listen for `repository_dispatch: types: [jira-ticket]`",
+                   "recopy init-project's ai-issue.yml (dstack v0.7.0+)")
+        elif ref and ref != "main" and version_key(ref) < version_key("v0.7.0"):
+            r.fail(f"tracker is jira but the caller pins {ref}; Jira tickets need dstack v0.7.0+", f"set `@v0.7.0` or newer in {WORKFLOW}")
+        else:
+            r.ok("caller listens for Jira tickets (repository_dispatch jira-ticket)")
+        if not cfg["jira_project"]:
+            r.warn("jira_project is empty, so a ticket from any project on the site can start a run",
+                   "set jira_project: <KEY> in .dstack.yml")
+        try:
+            r.ok("Jira: " + ping(cfg["jira_base_url"]))
+        except tracker.TrackerError as e:
+            r.warn(f"Jira did not answer: {e}", "check jira_base_url; with JIRA_EMAIL/JIRA_API_TOKEN in your shell doctor also tests the token")
+
+    # 1d. Where the browser tests run (advice).
     check_test_layout(root, r)
 
     # 2. Label and comment events run the workflow from the default branch only.
@@ -230,6 +262,16 @@ def check(root: Path, sh: Runner = run) -> Report:
                    f"`gh secret set DSTACK_READ_TOKEN -R {repo}`")
         elif dstack_private:
             r.ok("DSTACK_READ_TOKEN is set (dstack is private)")
+        if cfg["tracker"] == "jira":
+            cloud = ".atlassian.net" in cfg["jira_base_url"]
+            need = ["JIRA_API_TOKEN"] + (["JIRA_EMAIL"] if cloud else [])
+            missing = [n for n in need if n not in snames]
+            if missing:
+                r.fail("Jira secret missing: " + ", ".join(missing),
+                       "API token from https://id.atlassian.com/manage-profile/security/api-tokens, then "
+                       + " and ".join(f"`gh secret set {n} -R {repo}`" for n in missing))
+            else:
+                r.ok("Jira secrets are set (" + ", ".join(need) + ")")
 
     # 6. The Claude GitHub App cannot be seen with a user token; the last run tells.
     runs = _json(sh(["gh", "api", f"repos/{repo}/actions/workflows/{WORKFLOW.name}/runs?per_page=10", "--jq",

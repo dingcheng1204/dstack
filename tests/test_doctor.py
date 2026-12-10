@@ -24,7 +24,7 @@ def fake(**over):
         "git -C": "https://github.com/me/app.git",
         "gh api repos/me/app": {"full_name": "me/app", "default_branch": "main"},
         "gh api repos/me/app/contents": {"path": ".github/workflows/ai-issue.yml"},
-        "gh api repos/dingcheng1204/dstack/tags": ["v0.1.0", "v0.2.0", "v0.3.0", "v0.3.1", "v0.3.2", "v0.3.3", "v0.4.0", "v0.4.1", "v0.4.2", "v0.5.0", "v0.6.0"],
+        "gh api repos/dingcheng1204/dstack/tags": ["v0.1.0", "v0.2.0", "v0.3.0", "v0.3.1", "v0.3.2", "v0.3.3", "v0.4.0", "v0.4.1", "v0.4.2", "v0.5.0", "v0.6.0", "v0.7.0"],
         "gh api repos/dingcheng1204/dstack": {"private": True},
         "gh api repos/me/app/labels": ["ai-fix", "bug"],
         "gh api repos/me/app/actions/secrets": ["CLAUDE_CODE_OAUTH_TOKEN", "DSTACK_READ_TOKEN"],
@@ -60,7 +60,7 @@ class Doctor(unittest.TestCase):
         r = doctor.check(self.project(), fake())
         self.assertEqual(r.failed, 0, "\n".join(r.lines))
         self.assertEqual(r.warned, 0, "\n".join(r.lines))
-        self.assertTrue(any("reusable workflow v0.6.0" in l for l in r.lines))
+        self.assertTrue(any("reusable workflow v0.7.0" in l for l in r.lines))
 
     def test_missing_pieces_each_get_a_fix(self):
         r = doctor.check(self.project(None), fake(**{
@@ -97,7 +97,7 @@ class Doctor(unittest.TestCase):
         self.assertIn("gets no secrets", "\n".join(r.lines))
         r = doctor.check(self.project(TEMPLATE.replace("github.event.label.name == 'ai-fix'", "true")), fake())
         self.assertIn("no job-level `if:`", "\n".join(r.lines))
-        newer = fake(**{"gh api repos/dingcheng1204/dstack/tags": ["v0.6.0", "v0.10.0"]})
+        newer = fake(**{"gh api repos/dingcheng1204/dstack/tags": ["v0.7.0", "v0.10.0"]})
         r = doctor.check(self.project(), newer)
         self.assertEqual(r.failed, 0, "\n".join(r.lines))
         self.assertIn("dstack v0.10.0 is out", "\n".join(r.lines))
@@ -165,6 +165,34 @@ class Doctor(unittest.TestCase):
         public = fake(**{"gh api repos/me/app": {"full_name": "me/app", "default_branch": "main", "private": False}})
         r = doctor.check(self.project(caller), public)
         self.assertEqual(r.failed, 1)
+
+    JIRA_CONF = "serve: npm start\ntracker: jira\njira_base_url: https://acme.atlassian.net\njira_project: PROJ\n"
+
+    def test_jira_fully_set_up(self):
+        secrets = fake(**{"gh api repos/me/app/actions/secrets": ["CLAUDE_CODE_OAUTH_TOKEN", "DSTACK_READ_TOKEN", "JIRA_EMAIL", "JIRA_API_TOKEN"]})
+        r = doctor.check(self.project(config=self.JIRA_CONF), secrets, ping=lambda url: f"{url} answers")
+        self.assertEqual((r.failed, r.warned), (0, 0), "\n".join(r.lines))
+        text = "\n".join(r.lines)
+        self.assertIn("listens for Jira tickets", text)
+        self.assertIn("Jira secrets are set (JIRA_API_TOKEN, JIRA_EMAIL)", text)
+
+    def test_jira_missing_pieces(self):
+        def down(url):
+            raise doctor.tracker.TrackerError("acme.atlassian.net: Name or service not known")
+        old_caller = TEMPLATE.replace("jira-ticket", "other")
+        r = doctor.check(self.project(old_caller, self.JIRA_CONF.replace("jira_project: PROJ\n", "")), fake(), ping=down)
+        text = "\n".join(r.lines)
+        for needle in ["does not listen for `repository_dispatch", "Jira secret missing: JIRA_API_TOKEN, JIRA_EMAIL",
+                       "jira_project is empty", "Jira did not answer"]:
+            self.assertIn(needle, text)
+        self.assertEqual(r.failed, 2, text)
+        r = doctor.check(self.project(TEMPLATE.replace("@v0.7.0", "@v0.6.0"), self.JIRA_CONF), fake(), ping=lambda u: "ok")
+        self.assertIn("need dstack v0.7.0+", "\n".join(r.lines))
+
+    def test_jira_bad_config_fails(self):
+        r = doctor.check(self.project(config="serve: x\ntracker: jira\n"), fake(), ping=lambda u: "ok")
+        self.assertEqual(r.failed, 1, "\n".join(r.lines))
+        self.assertIn("needs jira_base_url", "\n".join(r.lines))
 
     def test_no_gh_access_stops_early(self):
         r = doctor.check(self.project(), fake(**{"gh api repos/me/app": None}))

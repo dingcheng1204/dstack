@@ -16,5 +16,10 @@ slow_motion: ""                    # e.g. "&timescale=0.1" if the app has a slow
 # author_model: claude-opus-5-5    # stronger author, spends allowance faster
 # verify_model:
 
+# Tickets from Jira instead of GitHub issues (docs/jira.md). Secrets JIRA_EMAIL + JIRA_API_TOKEN.
+# tracker: jira
+# jira_base_url: https://your-site.atlassian.net
+# jira_project: PROJ
+
 hints: |
   <Anything both agents need that AGENTS.md doesn't say: test hooks, seeds, accounts to use.>

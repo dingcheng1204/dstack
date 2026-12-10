@@ -116,5 +116,32 @@ class Cli(unittest.TestCase):
         self.assertIn("::warning", p.stderr)
 
 
+
+class Tracker(unittest.TestCase):
+    def test_default_is_github(self):
+        cfg, _ = cfgmod.load(Path("/nonexistent/.dstack.yml"))
+        self.assertEqual((cfg["tracker"], cfg["jira_base_url"], cfg["jira_project"]), ("github", "", ""))
+
+    def test_jira_settings(self):
+        values, unknown = cfgmod.parse("tracker: jira\njira_base_url: https://acme.atlassian.net\njira_project: PROJ\n")
+        self.assertEqual(unknown, [])
+        cfg = cfgmod.resolve(values, {})
+        cfgmod.validate(cfg)
+        self.assertEqual(cfg["jira_project"], "PROJ")
+
+    def test_bad_values(self):
+        for text in ("tracker: linear\n", "tracker: jira\n", "tracker: jira\njira_base_url: http://acme.atlassian.net\n",
+                     "jira_project: proj\n", "jira_base_url: https://acme.atlassian.net/$(id)\n"):
+            with self.subTest(text=text), self.assertRaises(cfgmod.ConfigError):
+                cfgmod.validate(cfgmod.resolve(cfgmod.parse(text)[0], {}))
+
+    def test_cli_fails_on_bad_tracker(self):
+        with tempfile.TemporaryDirectory() as d:
+            conf = Path(d) / ".dstack.yml"
+            conf.write_text("tracker: jira\n")
+            r = subprocess.run([sys.executable, str(SCRIPT), "--config", str(conf)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("jira_base_url", r.stderr)
+
 if __name__ == "__main__":
     unittest.main()
