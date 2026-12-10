@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1 (2026-12-10)
+
+Fixes from the first real Jira run (Isometric Arena IA-2 -> PR #54).
+
+- **Jira comments render light Markdown:** `**bold**`, `` `code` ``, `-` and `1.` lists and links become ADF marks and lists, instead of showing the raw characters.
+- **docs/jira.md:** web request troubleshooting (401: `Bearer ` prefix / re-add a Hidden header; 403 "Resource not accessible": token needs Contents read and write; 404), and the newer Space settings → Automation → Create flow UI.
+
 ## 0.7.0 (2026-12-10)
 
 **Tickets from Jira.** A Jira Cloud ticket can start the same issue -> AI PR flow: label it `ai-fix`, and the AI asks on the ticket, opens a PR and reports the verdict back there. GitHub issues work as before.
