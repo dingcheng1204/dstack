@@ -1,6 +1,6 @@
 # dstack 新專案設定：Jira ticket 到 PR 全自動
 
-**繁體中文** · 適用 dstack v0.8.0 · 2026-12-11 更新。英文的逐項清單見 [onboarding.md](onboarding.md)，Jira 細節見 [jira.md](jira.md#繁體中文)，一次真實執行的每一步見 [how-it-works.md](how-it-works.md#繁體中文)。
+[English](jira-setup.md) · **繁體中文** · 適用 dstack v0.8.0 · 2026-12-11 更新。英文的逐項清單見 [onboarding.md](onboarding.md)，Jira 細節見 [jira.md](jira.md#繁體中文)，一次真實執行的每一步見 [how-it-works.md](how-it-works.md#繁體中文)。
 
 ## 總覽
 
