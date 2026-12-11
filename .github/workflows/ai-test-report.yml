@@ -1,0 +1,147 @@
+# dstack AI test report (reusable, 0.8.0).
+#
+# A project's own end-to-end workflow calls this after its tests: the tests on the Vercel preview
+# (deployed-e2e.yml), the tests of an exe on a Windows runner (app-e2e.yml), or anything else. When the tested
+# commit is the head of an open `ai/` PR, the result reaches the PR and the ticket:
+#   - failure: label `tests-failed` and a PR comment;
+#   - success after a failure: the label is removed, with a short comment;
+#   - Jira tickets (tracker: jira in .dstack.yml): a `[dstack]` comment either way.
+# Other commits (people's PRs, main, production) are left alone: their check on the PR already says it all.
+#
+# This is what lets dstack's verify job skip the end-to-end tests when `e2e_workflow` is set: the tests run
+# once, where they mean the most, and a failure still flags the AI PR.
+#
+# Use (in the calling workflow, after the test job):
+#   report:
+#     needs: e2e
+#     if: always()
+#     permissions: { contents: read, pull-requests: write, issues: write }
+#     uses: dingcheng1204/dstack/.github/workflows/ai-test-report.yml@v0.8.0
+#     with:
+#       result: ${{ needs.e2e.result }}
+#       sha: <the commit that was tested>
+#       name: Browser tests on the Vercel preview
+#     secrets: inherit
+name: dstack AI test report
+
+on:
+  workflow_call:
+    inputs:
+      result:
+        description: The test job's result (needs.<job>.result) - success, failure, cancelled or skipped
+        required: true
+        type: string
+      sha:
+        description: The commit that was tested
+        required: true
+        type: string
+      name:
+        description: What ran, as shown in comments
+        required: false
+        type: string
+        default: End-to-end tests
+      details-url:
+        description: Link for details (default the calling run)
+        required: false
+        type: string
+        default: ""
+    secrets:
+      JIRA_EMAIL:
+        required: false
+      JIRA_API_TOKEN:
+        required: false
+      DSTACK_READ_TOKEN:
+        required: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    env:
+      HAS_JIRA: ${{ secrets.JIRA_API_TOKEN != '' }}
+    steps:
+      - name: Find the AI PR for this commit
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ inputs.result }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          case "$RESULT" in success|failure) ;; *) echo "Result '$RESULT': nothing to report."; exit 0 ;; esac
+          if ! [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::sha must be a full commit SHA, got '$SHA'"; exit 1; fi
+          # Only the PR whose head is exactly this commit: a result for an older push says nothing about the PR now.
+          line=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" \
+            --jq "[.[] | select(.state == \"open\" and (.head.ref | startswith(\"ai/\")) and .head.sha == \"$SHA\")] | .[0] // empty | \"\(.number) \(.head.ref) \(.base.ref)\"")
+          if [ -z "$line" ]; then echo "$SHA is not the head of an open ai/ PR: nothing to report."; exit 0; fi
+          read -r number head base <<< "$line"
+          { echo "number=$number"; echo "head=$head"; echo "base=$base"; } >> "$GITHUB_OUTPUT"
+          echo "AI PR #$number ($head -> $base)"
+
+      - name: Label and comment on the PR
+        if: steps.pr.outputs.number != ''
+        id: label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pr.outputs.number }}
+          RESULT: ${{ inputs.result }}
+          SHA: ${{ inputs.sha }}
+          NAME: ${{ inputs.name }}
+          DETAILS: ${{ inputs.details-url }}
+        run: |
+          url="${DETAILS:-$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID}"
+          short="${SHA:0:7}"
+          gh label create tests-failed -R "$GITHUB_REPOSITORY" --color b60205 \
+            --description "dstack: the project's end-to-end tests failed on this AI PR" 2>/dev/null || true
+          had=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json labels --jq '[.labels[].name] | index("tests-failed") != null')
+          if [ "$RESULT" = failure ]; then
+            gh pr edit "$PR" -R "$GITHUB_REPOSITORY" --add-label tests-failed
+            gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "**dstack: ${NAME} failed** on \`$short\`. Details: $url"$'\n\n'"The PR is labeled \`tests-failed\` until they pass. Comment on the ticket (or \`@claude\` here) to have the AI fix it."
+          elif [ "$had" = true ]; then
+            gh pr edit "$PR" -R "$GITHUB_REPOSITORY" --remove-label tests-failed
+            gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "**dstack: ${NAME} passed** on \`$short\`; \`tests-failed\` removed. Details: $url"
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      # Jira only: the ticket hears about the tests too. dstack's tracker CLI holds the Jira token in this shell.
+      - name: Check out dstack
+        if: steps.pr.outputs.number != '' && env.HAS_JIRA == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .dstack-plugin
+          token: ${{ secrets.DSTACK_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - name: Result on the Jira ticket
+        if: steps.pr.outputs.number != '' && env.HAS_JIRA == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pr.outputs.number }}
+          HEAD: ${{ steps.pr.outputs.head }}
+          BASE: ${{ steps.pr.outputs.base }}
+          RESULT: ${{ inputs.result }}
+          NAME: ${{ inputs.name }}
+          URL: ${{ steps.label.outputs.url }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+        run: |
+          S=.dstack-plugin/skills/doctor/scripts
+          # Settings from the base branch, as the verify job reads them.
+          gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/contents/.dstack.yml?ref=$BASE" \
+            > "$RUNNER_TEMP/dstack.yml" 2>/dev/null || : > "$RUNNER_TEMP/dstack.yml"
+          python3 "$S/dstack_config.py" --config "$RUNNER_TEMP/dstack.yml" > "$RUNNER_TEMP/cfg"
+          tracker=$(sed -n 's/^tracker=//p' "$RUNNER_TEMP/cfg")
+          base_url=$(sed -n 's/^jira_base_url=//p' "$RUNNER_TEMP/cfg")
+          project=$(sed -n 's/^jira_project=//p' "$RUNNER_TEMP/cfg")
+          if [ "$tracker" != jira ]; then echo "tracker is $tracker: no Jira comment."; exit 0; fi
+          if ! [[ "$HEAD" =~ ^ai/([A-Z][A-Z0-9_]*-[0-9]+)- ]]; then echo "branch $HEAD has no Jira key."; exit 0; fi
+          key="${BASH_REMATCH[1]}"
+          python3 "$S/tracker.py" --tracker jira check-key "$key" --project "$project"
+          if [ "$RESULT" = failure ]; then verdict="failed"; else verdict="passed"; fi
+          printf '%s on PR #%s: %s.\n\nDetails: %s\nPR: %s/%s/pull/%s\n' "$NAME" "$PR" "$verdict" "$URL" \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PR" > "$RUNNER_TEMP/reply.md"
+          python3 "$S/tracker.py" --tracker jira --base-url "$base_url" comment "$key" --body-file "$RUNNER_TEMP/reply.md"

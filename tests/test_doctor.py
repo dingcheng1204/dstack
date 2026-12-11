@@ -26,7 +26,7 @@ def fake(**over):
         "git -C": "https://github.com/me/app.git",
         "gh api repos/me/app": {"full_name": "me/app", "default_branch": "main"},
         "gh api repos/me/app/contents": {"path": ".github/workflows/ai-issue.yml"},
-        "gh api repos/dingcheng1204/dstack/tags": ["v0.1.0", "v0.2.0", "v0.3.0", "v0.3.1", "v0.3.2", "v0.3.3", "v0.4.0", "v0.4.1", "v0.4.2", "v0.5.0", "v0.6.0", "v0.7.0", "v0.7.1", "v0.7.2"],
+        "gh api repos/dingcheng1204/dstack/tags": ["v0.1.0", "v0.2.0", "v0.3.0", "v0.3.1", "v0.3.2", "v0.3.3", "v0.4.0", "v0.4.1", "v0.4.2", "v0.5.0", "v0.6.0", "v0.7.0", "v0.7.1", "v0.7.2", "v0.8.0"],
         "gh api repos/dingcheng1204/dstack": {"private": True},
         "gh api repos/me/app/labels": ["ai-fix", "bug"],
         "gh api repos/me/app/actions/secrets": ["CLAUDE_CODE_OAUTH_TOKEN", "DSTACK_READ_TOKEN"],
@@ -62,7 +62,7 @@ class Doctor(unittest.TestCase):
         r = doctor.check(self.project(), fake())
         self.assertEqual(r.failed, 0, "\n".join(r.lines))
         self.assertEqual(r.warned, 0, "\n".join(r.lines))
-        self.assertTrue(any("reusable workflow v0.7.2" in l for l in r.lines))
+        self.assertTrue(any("reusable workflow v0.8.0" in l for l in r.lines))
 
     def test_missing_pieces_each_get_a_fix(self):
         r = doctor.check(self.project(None), fake(**{
@@ -99,7 +99,7 @@ class Doctor(unittest.TestCase):
         self.assertIn("gets no secrets", "\n".join(r.lines))
         r = doctor.check(self.project(TEMPLATE.replace("github.event.label.name == 'ai-fix'", "true")), fake())
         self.assertIn("no job-level `if:`", "\n".join(r.lines))
-        newer = fake(**{"gh api repos/dingcheng1204/dstack/tags": ["v0.7.2", "v0.10.0"]})
+        newer = fake(**{"gh api repos/dingcheng1204/dstack/tags": ["v0.8.0", "v0.10.0"]})
         r = doctor.check(self.project(), newer)
         self.assertEqual(r.failed, 0, "\n".join(r.lines))
         self.assertIn("dstack v0.10.0 is out", "\n".join(r.lines))
@@ -152,10 +152,34 @@ class Doctor(unittest.TestCase):
         self.add(d, "vercel.json", "{}")
         r = doctor.check(d, fake())
         self.assertIn("no workflow runs browser tests on the deployment", "\n".join(r.lines))
-        self.add(d, ".github/workflows/deployed-e2e.yml",
-                 "on:\n  repository_dispatch:\njobs:\n  e2e:\n    steps:\n      - run: npm run test:e2e\n")
+        deployed = "on:\n  repository_dispatch:\njobs:\n  e2e:\n    steps:\n      - run: npm run test:e2e\n"
+        self.add(d, ".github/workflows/deployed-e2e.yml", deployed)
         r = doctor.check(d, fake())
-        self.assertEqual(r.warned, 0, "\n".join(r.lines))
+        self.assertEqual(r.warned, 1, "\n".join(r.lines))
+        self.assertIn("the verify job runs them again on AI PRs", "\n".join(r.lines))
+
+    def test_e2e_workflow_runs_tests_once(self):
+        deployed = "on:\n  repository_dispatch:\njobs:\n  e2e:\n    steps:\n      - run: npm run test:e2e\n"
+        report = "  report:\n    uses: dingcheng1204/dstack/.github/workflows/ai-test-report.yml@v0.8.0\n"
+        d = self.project(config="serve: npm start\ne2e_workflow: deployed-e2e.yml\n")
+        self.add(d, "vercel.json", "{}")
+        r = doctor.check(d, fake())
+        self.assertIn("does not exist", "\n".join(r.lines))
+        self.add(d, ".github/workflows/deployed-e2e.yml", deployed)
+        r = doctor.check(d, fake())
+        self.assertIn("does not call dstack's ai-test-report.yml", "\n".join(r.lines))
+        self.add(d, ".github/workflows/deployed-e2e.yml", deployed + report)
+        r = doctor.check(d, fake())
+        self.assertEqual((r.failed, r.warned), (0, 0), "\n".join(r.lines))
+        self.assertIn("run once for AI PRs, in deployed-e2e.yml", "\n".join(r.lines))
+
+    def test_app_kind_needs_a_way_to_run(self):
+        r = doctor.check(self.project(config="app_kind: cli\n"), fake())
+        self.assertIn("run_command is empty", "\n".join(r.lines))
+        r = doctor.check(self.project(config="app_kind: service\nserve: npm start\n"), fake())
+        self.assertIn("serve or url is empty", "\n".join(r.lines))
+        r = doctor.check(self.project(config="app_kind: cli\nrun_command: node dist/cli.js\n"), fake())
+        self.assertNotIn("run_command is empty", "\n".join(r.lines))
 
     def test_self_hosted_runner_fails_on_public_repo_only(self):
         caller = TEMPLATE.replace("    secrets: inherit\n", "    secrets: inherit\n    with:\n      runs-on: self-hosted\n")

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.0 (2026-12-10)
+
+**The end-to-end tests run once, and dstack checks apps that aren't websites.**
+
+- **No more double test runs on AI PRs.** New `.dstack.yml` keys `e2e_workflow` (a project workflow that already runs the end-to-end tests, such as `deployed-e2e.yml` on the Vercel preview) and `verify_e2e` (`auto` / `always` / `never`). With `e2e_workflow` set and present on the base branch, the verify job skips its own run of the suite and the Playwright browser install (about 5 minutes less per AI run on Isometric Arena).
+- **New reusable workflow `ai-test-report.yml`.** A project's test workflow calls it after its tests. When the tested commit is the head of an open `ai/` PR: failure → label `tests-failed` + a PR comment; passing again → label removed; Jira tracker → a `[dstack]` comment on the ticket. Other commits are left alone. The `deployed-e2e.yml` template has the `report` job.
+- **App kinds.** New `app_kind`: `web` (default: browser walk + screenshots), `service` (start with `serve`, call with `curl`; evidence = request and response), `cli` and `desktop` (run `run_command`; evidence = command and output, plus screenshots the project's UI tests save), `library` (evidence = tests). Only web apps get the browser (MCP config now from a file). `run_command` is checked for shell syntax before it enters the tool allow-list. Any test can save screenshots or logs into `$DSTACK_EVIDENCE_DIR`; they show on the PR.
+- **New template `app-e2e.yml`** for apps tested on another runner (a Windows exe on `windows-latest`, a Mac app, an API with a database), with the `report` job.
+- **Gate:** evidence rule by app kind (a screenshot for web; a screenshot or a code block with command output in the verdict otherwise); end-to-end results from `e2e_workflow` are reported by that workflow, not the gate.
+- **Playbooks:** with a verify job the author doesn't repeat it (no screenshots as evidence; for short effects it writes down the recipe); the verifier checks each app kind its own way and doesn't run the suite when it runs elsewhere.
+- **doctor:** checks `e2e_workflow` exists and calls `ai-test-report.yml`, warns when a deployment test workflow exists but AI PRs still run the suite twice, and when `cli` / `desktop` lack `run_command` or `service` lacks `serve` / `url`.
+- **Docs:** README's unattended section rewritten (flow chart with the single test run, an app-kind table); testing-layout, onboarding, issue-to-pr and how-it-works updated. Caller pins `v0.8.0`.
+
 ## 0.7.2 (2026-12-10)
 
 From the second Jira run (Isometric Arena IA-3 -> PR #55: rainbow arrow rain).

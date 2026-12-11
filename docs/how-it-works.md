@@ -70,7 +70,7 @@ The AI never touches the Vercel preview: it has no bypass secret, and the local 
 
 ### The caller
 
-The project's ~20-line caller decides whether this event is for dstack (job-level `if:`: the `ai-fix` label, a `jira-ticket` dispatch, or an `@claude` comment not written by a bot), queues runs per ticket (`concurrency: ai-issue-<key or number>`), and calls dstack's reusable workflow at a pinned tag (`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.7.2`) with `secrets: inherit`. Bumping that tag is how a project upgrades dstack.
+The project's ~20-line caller decides whether this event is for dstack (job-level `if:`: the `ai-fix` label, a `jira-ticket` dispatch, or an `@claude` comment not written by a bot), queues runs per ticket (`concurrency: ai-issue-<key or number>`), and calls dstack's reusable workflow at a pinned tag (`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.8.0`) with `secrets: inherit`. Bumping that tag is how a project upgrades dstack.
 
 ## Step 3 · The claude job (the author)
 
@@ -143,6 +143,12 @@ gantt
     section project CI
     CI on the PR (format failed)      :c1, 20:54:43, 29s
 ```
+
+### Since dstack 0.8.0: the tests run once
+
+The IA-3 run above used dstack 0.7, where the verify job ran the whole end-to-end suite itself (step 13, 4 min 27 s) while `deployed-e2e.yml` ran the same suite again on the Vercel preview. Since 0.8.0, a project that sets `e2e_workflow: deployed-e2e.yml` skips step 13 and the Playwright install (step 11): the suite runs once, on the preview, and its `report` job (dstack's `ai-test-report.yml`) labels a failing AI PR `tests-failed`, comments on it and tells the Jira ticket. The verify job shrinks to review plus the verifier's own check, about 3–4 minutes. The author no longer takes screenshots as evidence either: it writes the end-to-end specs and, for a short effect, the recipe to catch it.
+
+Apps that aren't websites set `app_kind`: the verifier then checks the change with `curl` (`service`), by running `run_command` (`cli`, `desktop`), or through the tests (`library`), and pastes the commands and output as evidence instead of screenshots. Tests on another OS (a Windows exe) go in the `app-e2e.yml` template with the same `report` job.
 
 ## Step 6–7 · What you see, and what you do
 
@@ -260,7 +266,7 @@ AI 不會碰 Vercel preview：它沒有 bypass secret，本機 build 也馬上�
 
 ### Caller
 
-專案裡約 20 行的 caller 決定這個事件要不要交給 dstack（job 層級的 `if:`：`ai-fix` label、`jira-ticket` dispatch，或不是 bot 寫的 `@claude` 留言），同一張 ticket 的執行排隊依序跑（`concurrency: ai-issue-<key 或編號>`），再用固定的 tag 呼叫 dstack 的可重用 workflow（`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.7.2`），並用 `secrets: inherit` 傳入 secrets。專案升級 dstack 就是改這個 tag。
+專案裡約 20 行的 caller 決定這個事件要不要交給 dstack（job 層級的 `if:`：`ai-fix` label、`jira-ticket` dispatch，或不是 bot 寫的 `@claude` 留言），同一張 ticket 的執行排隊依序跑（`concurrency: ai-issue-<key 或編號>`），再用固定的 tag 呼叫 dstack 的可重用 workflow（`uses: dingcheng1204/dstack/.github/workflows/ai-issue.yml@v0.8.0`），並用 `secrets: inherit` 傳入 secrets。專案升級 dstack 就是改這個 tag。
 
 ## 第 3 步 · claude job（作者）
 
@@ -333,6 +339,12 @@ gantt
     section 專案 CI
     PR 的 CI（格式檢查失敗）          :c1, 20:54:43, 29s
 ```
+
+### dstack 0.8.0 起：測試只跑一次
+
+上面的 IA-3 用的是 dstack 0.7：驗證 job 自己跑完整的端對端測試（第 13 步，4 分 27 秒），同時 `deployed-e2e.yml` 又在 Vercel preview 上跑同一批測試。0.8.0 起，專案設了 `e2e_workflow: deployed-e2e.yml` 的話，驗證 job 會跳過第 13 步和安裝 Playwright（第 11 步）：測試只在 preview 上跑一次，它的 `report` job（dstack 的 `ai-test-report.yml`）會把失敗的 AI PR 標成 `tests-failed`、留言，並通知 Jira ticket。驗證 job 縮短成審查加上驗證者自己的檢查，約 3～4 分鐘。作者也不再自己截圖當證據：它負責寫端對端測試，遇到短暫特效時寫下怎麼拍到。
+
+不是網站的 App 要設定 `app_kind`：驗證者就會改用 `curl`（`service`）、執行 `run_command`（`cli`、`desktop`），或看測試（`library`）來檢查改動，並把指令和輸出貼出來當證據，取代截圖。需要在別的作業系統上測試的（例如 Windows exe），用 `app-e2e.yml` 範本，一樣有 `report` job。
 
 ## 第 6–7 步 · 你會看到什麼、要做什麼
 

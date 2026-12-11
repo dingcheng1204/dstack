@@ -102,6 +102,37 @@ def check_test_layout(root: Path, r: "Report") -> None:
                f"copy {template} into .github/workflows/ once the project has Playwright tests")
 
 
+def check_ai_e2e(root: Path, cfg: dict[str, str], r: "Report") -> None:
+    """Do AI PRs run the end-to-end tests once? And can the verifier exercise this kind of app?"""
+    texts = workflow_texts(root)
+    wf = cfg.get("e2e_workflow", "")
+    if wf:
+        if wf not in texts:
+            r.fail(f"e2e_workflow is {wf}, but .github/workflows/{wf} does not exist, so the verify job runs the "
+                   "end-to-end tests itself", f"add {wf} (templates: deployed-e2e.yml, app-e2e.yml) or remove e2e_workflow")
+        elif "ai-test-report.yml" not in texts[wf]:
+            r.warn(f"{wf} runs the end-to-end tests for AI PRs but does not call dstack's ai-test-report.yml, "
+                   "so a failure there never flags the AI PR or its ticket",
+                   f"add the `report` job from dstack's deployed-e2e.yml / app-e2e.yml template to {wf}")
+        else:
+            r.ok(f"end-to-end tests run once for AI PRs, in {wf}, and failures flag the PR (ai-test-report)")
+    else:
+        elsewhere = [n for n, t in texts.items() if n != WORKFLOW.name and "ai-test-report.yml" in t]
+        on_deploy = [n for n, t in texts.items()
+                     if re.search(r"^\s*(deployment_status|repository_dispatch):", t, re.M) and E2E_RE.search(t)]
+        twice = elsewhere or on_deploy
+        if twice and cfg.get("verify_e2e", "auto") != "never":
+            r.warn(f"{', '.join(twice)} already runs the end-to-end tests, and the verify job runs them again on AI PRs",
+                   f"set `e2e_workflow: {twice[0]}` in .dstack.yml (and give it the report job) so they run once")
+    kind = cfg.get("app_kind", "web")
+    if kind in ("cli", "desktop") and not cfg.get("run_command"):
+        r.warn(f"app_kind is {kind} but run_command is empty, so the agents can't run the app to check a change",
+               "set run_command in .dstack.yml, such as `node dist/cli.js` or `dotnet run --project src/App`")
+    if kind == "service" and not (cfg.get("serve") and cfg.get("url")):
+        r.warn("app_kind is service but serve or url is empty, so the agents can't start and call it",
+               "set serve (how to start it) and url (its base URL) in .dstack.yml")
+
+
 def check_runner(text: str, private: bool, r: "Report") -> None:
     m = re.search(r"^\s*runs-on:\s*(.+)$", text, re.M)
     if not m:
@@ -220,6 +251,7 @@ def check(root: Path, sh: Runner = run, ping: Callable[[str], str] = jira_ping) 
 
     # 1d. Where the browser tests run (advice).
     check_test_layout(root, r)
+    check_ai_e2e(root, cfg, r)
 
     # 2. Label and comment events run the workflow from the default branch only.
     if _json(sh(["gh", "api", f"repos/{repo}/contents/{WORKFLOW.as_posix()}?ref={default}"])) is None:
