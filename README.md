@@ -101,7 +101,7 @@ flowchart TB
 
 Any test can save screenshots or logs into `$DSTACK_EVIDENCE_DIR`; dstack shows them on the PR.
 
-**Set up once per repo:** the full checklist from zero (GitHub, Vercel, Jira, other kinds of app), in order, is **[docs/onboarding.md](docs/onboarding.md)**. In short, `/dx:init-project` adds the caller workflow and `.dstack.yml`, then `/dx:doctor` checks what it can see (Claude token, label, the last AI run, which also shows whether the Claude GitHub App works; whether the end-to-end tests run once; for Jira, the settings, the two secrets by name and that the site answers). Jira's Automation rules can't be checked from there: press Validate in Jira. Details: [docs/issue-to-pr.md](docs/issue-to-pr.md) (GitHub issues), [docs/jira.md](docs/jira.md) (Jira), [docs/testing-layout.md](docs/testing-layout.md) (where tests run). Every step of a real run, with timings: **[docs/how-it-works.md](docs/how-it-works.md)**.
+**Set up once per repo:** the full checklist from zero (GitHub, Vercel, Jira, other kinds of app), in order, is **[docs/onboarding.md](docs/onboarding.md)**. 繁體中文的完整設定說明（Jira ticket 到 PR 全自動，含指令、設定範例和疑難排解）：**[docs/jira-setup-zh.md](docs/jira-setup-zh.md)**. In short, `/dx:init-project` adds the caller workflow and `.dstack.yml`, then `/dx:doctor` checks what it can see (Claude token, label, the last AI run, which also shows whether the Claude GitHub App works; whether the end-to-end tests run once; for Jira, the settings, the two secrets by name and that the site answers). Jira's Automation rules can't be checked from there: press Validate in Jira. Details: [docs/issue-to-pr.md](docs/issue-to-pr.md) (GitHub issues), [docs/jira.md](docs/jira.md) (Jira), [docs/testing-layout.md](docs/testing-layout.md) (where tests run). Every step of a real run, with timings: **[docs/how-it-works.md](docs/how-it-works.md)**.
 
 ---
 
@@ -362,7 +362,7 @@ dstack/
 ├── hooks/                   # hooks.json + scripts/*.py
 ├── scripts/                 # install-codex.sh, init-project.sh, check_skills.py
 ├── tests/                   # tests for hooks and scripts
-├── docs/                    # usage, walkthrough, codex, design, onboarding, issue-to-pr, testing-layout, jira, how-it-works
+├── docs/                    # usage, walkthrough, codex, design, onboarding, jira-setup-zh, issue-to-pr, testing-layout, jira, how-it-works
 └── .github/workflows/
     ├── ci.yml               # skill lint + tests + actionlint
     ├── ai-issue.yml         # reusable ticket -> AI PR workflow that projects call
@@ -400,6 +400,7 @@ Each doc has an English version first and the Traditional Chinese version after 
 - [docs/walkthrough.md](docs/walkthrough.md): real scenarios step by step (install, first run in a project, adding a feature, fixing a bug)
 - [docs/usage.md](docs/usage.md): detailed usage and examples for every skill and playbook
 - [docs/onboarding.md](docs/onboarding.md): set up a new repo (GitHub, Vercel, Jira) for the unattended flow, step by step
+- [docs/jira-setup-zh.md](docs/jira-setup-zh.md): the same setup as one detailed guide in Traditional Chinese (commands, config examples, troubleshooting)
 - [docs/how-it-works.md](docs/how-it-works.md): one ticket from start to merge, every GitHub Actions step explained (a real Jira run)
 - [docs/issue-to-pr.md](docs/issue-to-pr.md): teammates file issues, the `ai-fix` label turns them into ready-to-open PRs
 - [docs/testing-layout.md](docs/testing-layout.md): where CI, preview and production tests run, and why only once
@@ -516,7 +517,7 @@ flowchart TB
 
 任何測試都可以把截圖或 log 存進 `$DSTACK_EVIDENCE_DIR`，dstack 會把它們放到 PR 上。
 
-**每個 repo 設定一次：** 從零開始的完整清單（GitHub、Vercel、Jira、其他類型的 App），照順序做：**[docs/onboarding.md](docs/onboarding.md#繁體中文)**。簡單來說，`/dx:init-project` 會加上 caller workflow 和 `.dstack.yml`，再用 `/dx:doctor` 檢查它看得到的部分（Claude token、label、上一次 AI 執行，從這裡也看得出 Claude GitHub App 有沒有裝好；端對端測試是不是只跑一次；Jira 的設定、兩個 secret 的名稱、site 能不能連上）。Jira 的 Automation 規則它檢查不到，要在 Jira 按 Validate。細節：[docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)（GitHub issue）、[docs/jira.md](docs/jira.md#繁體中文)（Jira）、[docs/testing-layout.md](docs/testing-layout.md#繁體中文)（測試在哪裡跑）。一次真實執行的每個步驟和耗時：**[docs/how-it-works.md](docs/how-it-works.md#繁體中文)**。
+**每個 repo 設定一次：** 從零開始的完整清單（GitHub、Vercel、Jira、其他類型的 App），照順序做：**[docs/onboarding.md](docs/onboarding.md#繁體中文)**。想看一份從頭到尾、附指令和設定範例的詳細設定說明：**[docs/jira-setup-zh.md](docs/jira-setup-zh.md)**（Jira ticket 到 PR 全自動，含流程圖和疑難排解）。簡單來說，`/dx:init-project` 會加上 caller workflow 和 `.dstack.yml`，再用 `/dx:doctor` 檢查它看得到的部分（Claude token、label、上一次 AI 執行，從這裡也看得出 Claude GitHub App 有沒有裝好；端對端測試是不是只跑一次；Jira 的設定、兩個 secret 的名稱、site 能不能連上）。Jira 的 Automation 規則它檢查不到，要在 Jira 按 Validate。細節：[docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)（GitHub issue）、[docs/jira.md](docs/jira.md#繁體中文)（Jira）、[docs/testing-layout.md](docs/testing-layout.md#繁體中文)（測試在哪裡跑）。一次真實執行的每個步驟和耗時：**[docs/how-it-works.md](docs/how-it-works.md#繁體中文)**。
 
 ---
 
@@ -777,7 +778,7 @@ dstack/
 ├── hooks/                   # hooks.json + scripts/*.py
 ├── scripts/                 # install-codex.sh、init-project.sh、check_skills.py
 ├── tests/                   # hook 與腳本的測試
-├── docs/                    # usage、walkthrough、codex、design、onboarding、issue-to-pr、testing-layout、jira、how-it-works
+├── docs/                    # usage、walkthrough、codex、design、onboarding、jira-setup-zh、issue-to-pr、testing-layout、jira、how-it-works
 └── .github/workflows/
     ├── ci.yml               # skill lint + 測試 + actionlint
     ├── ai-issue.yml         # 專案呼叫的可重用 ticket -> AI PR workflow
@@ -813,6 +814,7 @@ claude plugin validate .                  # Claude Code 官方檢查
 - [docs/walkthrough.md](docs/walkthrough.md)：真實情境逐步示範（安裝、第一次進專案、加新功能、修 bug）
 - [docs/usage.md](docs/usage.md)：每個 skill 與 playbook 的詳細用法和範例
 - [docs/onboarding.md](docs/onboarding.md#繁體中文)：新 repo 接上全自動流程（GitHub、Vercel、Jira）的逐步清單
+- [docs/jira-setup-zh.md](docs/jira-setup-zh.md)：新專案用 dstack 跑通 Jira ticket 全自動流程的詳細設定步驟
 - [docs/how-it-works.md](docs/how-it-works.md#繁體中文)：一張 ticket 從開始到合併，GitHub Actions 每個步驟的說明（真實的 Jira 執行）
 - [docs/issue-to-pr.md](docs/issue-to-pr.md#繁體中文)：隊友開 issue，加上 `ai-fix` label 就變成審查過的 PR
 - [docs/testing-layout.md](docs/testing-layout.md#繁體中文)：CI、preview、正式站各跑什麼測試，為什麼只跑一次

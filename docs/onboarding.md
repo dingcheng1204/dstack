@@ -102,7 +102,7 @@ Something stuck? The failing step's message in the Actions log names the missing
 - 🤖 = Claude（或 `/dx:init-project`）可以代勞
 - 🙋 = 要你親手做：牽涉帳號、token，或只有你能操作的網頁
 
-設定好之後怎麼運作：[how-it-works.md](how-it-works.md#繁體中文)。各來源的細節：[issue-to-pr.md](issue-to-pr.md#繁體中文)（GitHub issue）、[jira.md](jira.md#繁體中文)（Jira）。
+同一套設定寫成一份附指令、設定範例和疑難排解的詳細說明：[jira-setup-zh.md](jira-setup-zh.md)。設定好之後怎麼運作：[how-it-works.md](how-it-works.md#繁體中文)。各來源的細節：[issue-to-pr.md](issue-to-pr.md#繁體中文)（GitHub issue）、[jira.md](jira.md#繁體中文)（Jira）。
 
 ```mermaid
 flowchart LR
