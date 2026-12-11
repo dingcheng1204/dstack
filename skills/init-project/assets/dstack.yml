@@ -2,16 +2,31 @@
 # Read by dstack's reusable ai-issue workflow (author and verify jobs) and checked by /dx:doctor.
 # Format: flat `key: value` lines; `hints: |` takes free text. Workflow inputs override these.
 
+# What kind of app this is decides how the verifier checks a change:
+#   web      opens it in a real browser and takes screenshots (default)
+#   service  starts it (serve) and calls it with curl (url); evidence = request and response
+#   cli      runs run_command with arguments; evidence = command and output
+#   desktop  builds and runs run_command where it can; evidence = output, the project's UI tests, their screenshots
+#   library  nothing to run by hand; evidence = tests
+app_kind: web
+
 node_version_file: .nvmrc          # or node_version: "22"
-ui_paths: src app components pages public   # changes here need a screenshot from the verifier
+ui_paths: src app components pages public   # changes here need evidence from the verifier (a screenshot for web)
 
 install_command: npm ci           # pnpm install --frozen-lockfile, pip install -r requirements.txt, dotnet restore...
 
-# How the agents run and walk the app (also worth a line in AGENTS.md):
-e2e_command: npm run test:e2e      # browser tests the verify job runs itself
-serve: npm run build && npm run preview -- --port 4173
-url: http://localhost:4173/
-slow_motion: ""                    # e.g. "&timescale=0.1" if the app has a slow-motion option
+# How the agents run and check the app (also worth a line in AGENTS.md):
+e2e_command: npm run test:e2e      # end-to-end tests (Playwright, pytest, dotnet test, ...)
+serve: npm run build && npm run preview -- --port 4173   # web / service: start the app
+url: http://localhost:4173/        # web: page to open; service: base URL to call
+slow_motion: ""                    # web: e.g. "&timescale=0.1" if the app has a slow-motion option
+# run_command: node dist/cli.js    # cli / desktop: how to run the built app (no quotes or shell syntax)
+
+# Where the end-to-end tests run for AI PRs. Set e2e_workflow when a project workflow already runs them
+# (deployed-e2e.yml on the Vercel preview, app-e2e.yml on a Windows runner, ...) and calls dstack's
+# ai-test-report.yml: the verify job then skips them, so they run once. Without it the verify job runs them.
+# e2e_workflow: deployed-e2e.yml
+# verify_e2e: auto                 # auto (default) | always | never
 
 # author_model: claude-opus-5-5    # stronger author, spends allowance faster
 # verify_model:

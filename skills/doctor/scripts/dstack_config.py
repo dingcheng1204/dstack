@@ -9,6 +9,7 @@ Precedence for every value: a non-empty workflow input (`--set key=value`) > `.d
 
 CLI (used by the workflow):
   dstack_config.py --config .dstack.yml [--set key=value ...] [--github-output FILE] [--hints-file FILE]
+                   [--e2e-workflow-exists yes|no]
 Exit codes: 0 ok (unknown keys only warn), 2 the file can't be parsed.
 """
 from __future__ import annotations
@@ -21,9 +22,13 @@ from pathlib import Path
 DEFAULTS: dict[str, str] = {
     "node_version": "22",  # ignored when node_version_file is set
     "node_version_file": "",
-    "ui_paths": "src app apps components pages public",  # prefixes that count as visible (screenshot rule)
+    "app_kind": "web",  # web | service | cli | desktop | library: how the verifier exercises the change
+    "ui_paths": "src app apps components pages public",  # prefixes whose changes need evidence (screenshot rule)
     "install_command": "npm ci",  # installs dependencies in both jobs (pnpm, pip, dotnet restore...)
-    "e2e_command": "npm run test:e2e",  # browser tests the verify job runs itself
+    "e2e_command": "npm run test:e2e",  # end-to-end tests the verify job runs itself (unless e2e_workflow runs them)
+    "e2e_workflow": "",  # e.g. deployed-e2e.yml: a project workflow that already runs the end-to-end tests
+    "verify_e2e": "auto",  # auto | always | never: does the verify job run e2e_command itself?
+    "run_command": "",  # cli / desktop: how to run the built app for a manual check, e.g. node dist/cli.js
     "serve": "",  # how to serve the app for a browser walk, e.g. npm run build && npm run preview -- --port 4173
     "url": "",  # what to open once served, e.g. http://localhost:4173/?quality=test
     "slow_motion": "",  # appended to the URL to catch short effects, e.g. &timescale=0.1
@@ -38,8 +43,12 @@ DESCRIPTIONS = {
     "node_version": "Node.js version when node_version_file is empty",
     "node_version_file": "file with the Node.js version, such as .nvmrc",
     "install_command": "command that installs dependencies",
-    "ui_paths": "space-separated path prefixes that count as visible",
-    "e2e_command": "browser-test command the verify job runs",
+    "app_kind": "web, service, cli, desktop or library",
+    "ui_paths": "space-separated path prefixes whose changes need evidence",
+    "e2e_workflow": "project workflow file that runs the end-to-end tests (verify job then skips them)",
+    "verify_e2e": "auto, always or never: whether the verify job runs e2e_command",
+    "run_command": "command that runs the built app (cli / desktop)",
+    "e2e_command": "end-to-end test command",
     "serve": "command that serves the app for the AI's browser walk",
     "url": "page to open after serving",
     "slow_motion": "URL suffix that slows the app down for screenshots",
@@ -50,6 +59,8 @@ DESCRIPTIONS = {
     "jira_base_url": "Jira site, such as https://your-site.atlassian.net",
     "jira_project": "Jira project key, such as PROJ",
 }
+
+APP_KINDS = ("web", "service", "cli", "desktop", "library")
 
 _KEY = re.compile(r"^([a-z_][a-z0-9_]*):(?:\s+(.*))?$")
 
@@ -140,22 +151,63 @@ def validate(cfg: dict[str, str]) -> None:
         raise ConfigError("jira_base_url must be an https:// URL such as https://your-site.atlassian.net")
     if cfg["tracker"] == "jira" and not cfg["jira_base_url"]:
         raise ConfigError("tracker: jira needs jira_base_url")
+    if cfg["app_kind"] not in APP_KINDS:
+        raise ConfigError(f"app_kind must be one of {', '.join(APP_KINDS)}, not `{cfg['app_kind']}`")
+    if cfg["verify_e2e"] not in ("auto", "always", "never"):
+        raise ConfigError(f"verify_e2e must be auto, always or never, not `{cfg['verify_e2e']}`")
+    if cfg["e2e_workflow"] and not re.fullmatch(r"[A-Za-z0-9._-]+\.ya?ml", cfg["e2e_workflow"]):
+        raise ConfigError("e2e_workflow must be a workflow file name in .github/workflows, such as deployed-e2e.yml")
+    # run_command goes into the agents' tool allow-list: plain words only, no shell syntax or quotes.
+    if cfg["run_command"] and not re.fullmatch(r"[A-Za-z0-9 ._/:=@+,-]+", cfg["run_command"]):
+        raise ConfigError("run_command may only hold letters, digits, spaces and . _ / : = @ + , - (no quotes, $, ;, |, &)")
+
+
+def e2e_mode(cfg: dict[str, str], workflow_exists: bool) -> str:
+    """Where the end-to-end tests run for an AI PR: `local` (the verify job), `external` (e2e_workflow) or `off`."""
+    if cfg["verify_e2e"] == "always":
+        return "local"
+    if cfg["verify_e2e"] == "never":
+        return "external" if cfg["e2e_workflow"] and workflow_exists else "off"
+    return "external" if cfg["e2e_workflow"] and workflow_exists else "local"
 
 
 def hints_text(cfg: dict[str, str]) -> str:
     parts = []
-    if cfg["serve"] or cfg["url"]:
+    kind = cfg["app_kind"]
+    serve, url, run = cfg["serve"], cfg["url"], cfg["run_command"]
+    if kind == "web" and (serve or url):
         walk = "To walk the app in a browser:"
-        if cfg["serve"]:
-            walk += f" start `{cfg['serve']}` in the background,"
-        if cfg["url"]:
-            walk += f" then open {cfg['url']}"
+        if serve:
+            walk += f" start `{serve}` in the background,"
+        if url:
+            walk += f" then open {url}"
         parts.append(walk.rstrip(",") + ".")
-    if cfg["slow_motion"]:
+    elif kind == "service":
+        parts.append("App kind: service (an API, no browser). To check a change by hand:"
+                     + (f" start `{serve}` in the background," if serve else "")
+                     + (f" then call it with curl at {url}." if url else " then call it with curl.")
+                     + " Evidence is the request and the response, pasted as a code block.")
+    elif kind == "cli":
+        parts.append("App kind: cli (no browser). To check a change by hand, run"
+                     + (f" `{run} <arguments>`" if run else " the program")
+                     + " for each case and paste the command and its output as a code block.")
+    elif kind == "desktop":
+        parts.append("App kind: desktop (no browser walk). To check a change by hand, build it and run"
+                     + (f" `{run}`" if run else " it")
+                     + " where this runner can (a GUI may not open here). Evidence is the command output, the"
+                     " project's own UI tests, and screenshots those tests save into $DSTACK_EVIDENCE_DIR.")
+    elif kind == "library":
+        parts.append("App kind: library (nothing to run by hand). Evidence is tests: name the ones that cover the change.")
+    if cfg["slow_motion"] and kind == "web":
         parts.append(f"For short effects add `{cfg['slow_motion']}` to the URL before taking a screenshot.")
+    if cfg["e2e_workflow"] and cfg["verify_e2e"] != "always":
+        parts.append(f"The full end-to-end suite runs in the project's `{cfg['e2e_workflow']}` workflow, not in the verify"
+                     " job. Author: run only the specs that cover your change. Verifier: run none; their result"
+                     " reaches the PR as that workflow's own check.")
+    parts.append("Any test or tool may save screenshots or logs into $DSTACK_EVIDENCE_DIR; the workflow shows them on the PR.")
     if cfg["hints"]:
         parts.append(cfg["hints"])
-    return "\n\n".join(parts) if parts else "(none)"
+    return "\n\n".join(parts)
 
 
 def load(path: Path, overrides: dict[str, str] | None = None) -> tuple[dict[str, str], list[str]]:
@@ -183,6 +235,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
     ap.add_argument("--github-output")
     ap.add_argument("--hints-file")
+    ap.add_argument("--e2e-workflow-exists", choices=["yes", "no"],
+                    help="whether e2e_workflow exists on the base branch; adds e2e_mode=local|external|off to the output")
     a = ap.parse_args(argv)
     overrides = {}
     for item in a.set:
@@ -191,6 +245,8 @@ def main(argv: list[str]) -> int:
     try:
         cfg, unknown = load(Path(a.config), overrides)
         out = _github_output(cfg)
+        if a.e2e_workflow_exists:
+            out += f"e2e_mode={e2e_mode(cfg, a.e2e_workflow_exists == 'yes')}\n"
     except ConfigError as e:
         print(f"::error file={a.config}::{e}", file=sys.stderr)
         return 2

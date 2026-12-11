@@ -1,0 +1,75 @@
+# End-to-end tests of the app on a runner of your choice (dstack template, 0.8.0). Copy to .github/workflows/
+# when the app is not a website on Vercel, or needs another OS to run: a Windows exe, a macOS app, a service
+# with a database, a CLI. init-project does not add it by itself.
+#
+# Where the tests run (see dstack docs/testing-layout.md):
+#  - CI (ci.yml): fast checks only (typecheck or compile, lint, unit tests, build);
+#  - this workflow: the end-to-end tests, once per push to a PR, on the OS the app really runs on;
+#  - AI PRs: set `e2e_workflow: app-e2e.yml` in .dstack.yml, so dstack's verify job does not run them a second
+#    time; the `report` job below labels a failing AI PR `tests-failed` and tells its Jira ticket.
+#
+# Screenshots: tests that save images into $DSTACK_EVIDENCE_DIR (a folder this workflow creates) end up in the
+# `app-e2e-evidence` artifact of the run. UI automation for desktop apps is the project's choice: for example
+# FlaUI / WinAppDriver (.NET), pywinauto (Python), Appium.
+name: App e2e
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Replace both: the command that builds the app, and the one that runs its end-to-end tests.
+  BUILD_COMMAND: echo "set BUILD_COMMAND in app-e2e.yml" && exit 1
+  TEST_COMMAND: echo "set TEST_COMMAND in app-e2e.yml" && exit 1
+
+jobs:
+  e2e:
+    name: end-to-end tests of the app
+    # windows-latest for a Windows exe, macos-latest for a Mac app, ubuntu-latest otherwise,
+    # or self-hosted (private repos only).
+    runs-on: windows-latest
+    timeout-minutes: 30
+    concurrency:
+      group: app-e2e-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+      # Set up the toolchain here, for example:
+      # - uses: actions/setup-dotnet@v4   with: { dotnet-version: '8.0.x' }
+      # - uses: actions/setup-python@v5   with: { python-version: '3.12' }
+      # - uses: actions/setup-node@v4     with: { node-version-file: .nvmrc }
+      - name: Build
+        shell: bash
+        run: bash -c "$BUILD_COMMAND"
+      - name: End-to-end tests
+        shell: bash
+        env:
+          DSTACK_EVIDENCE_DIR: ${{ runner.temp }}/evidence
+        run: |
+          mkdir -p "$DSTACK_EVIDENCE_DIR"
+          bash -c "$TEST_COMMAND"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-e2e-evidence
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Results for AI PRs: label + comment on failure, and the Jira ticket. Does nothing for other PRs.
+  report:
+    needs: e2e
+    if: always() && needs.e2e.result != 'skipped'
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    uses: dingcheng1204/dstack/.github/workflows/ai-test-report.yml@v0.8.0
+    with:
+      result: ${{ needs.e2e.result }}
+      sha: ${{ github.event.pull_request.head.sha || github.sha }}
+      name: App end-to-end tests
+    secrets: inherit
