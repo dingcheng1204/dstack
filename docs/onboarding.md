@@ -7,7 +7,7 @@ The checklist for taking a GitHub repo that has never used dstack (deployed on V
 - 🤖 = Claude (or `/dx:init-project`) can do it for you
 - 🙋 = you do it yourself: it involves an account, a token, or a web page only you can use
 
-How it works once set up: [how-it-works.md](how-it-works.md). Details per source: [issue-to-pr.md](issue-to-pr.md) (GitHub issues), [jira.md](jira.md) (Jira).
+The same setup as one detailed guide with commands, config examples and troubleshooting: [jira-setup.md](jira-setup.md). How it works once set up: [how-it-works.md](how-it-works.md). Details per source: [issue-to-pr.md](issue-to-pr.md) (GitHub issues), [jira.md](jira.md) (Jira).
 
 ```mermaid
 flowchart LR
